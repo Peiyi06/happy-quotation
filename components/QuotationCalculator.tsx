@@ -1272,38 +1272,44 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
 
     <section className="quotation-stage quotation-stage-pricing">
 
-    {pricingMode==="scenario"&&<Section title={t("Scenario Pricing Results","人数报价结果")}>
+    {pricingMode==="scenario"&&<Section title={t("Scenario Pricing Results","场景报价结果")}>
       <div className="scenario-result-grid">
         {scenarioResults.map(result=><article className="scenario-result-card" key={result.id}>
           <div className="scenario-result-head">
-            <div><span>{t("SCENARIO","人数方案")}</span><strong>{result.pax} Pax{result.name?` · ${result.name}`:""}</strong></div>
-            <span className="scenario-result-days">{travelDuration.days||"—"} {t("Days","天")}</span>
+            <div><span>{t("SCENARIO","报价场景")}</span><strong>{result.pax} Pax{result.name?` · ${result.name}`:""}</strong></div>
+            <div className="scenario-result-meta">
+              {primaryScenarioResult?.id===result.id&&<span className="scenario-result-primary">{t("Primary","主要方案")}</span>}
+              {travelDuration.days>0&&<span className="scenario-result-days">{travelDuration.days} {t("Days","天")}</span>}
+            </div>
           </div>
           <div className="scenario-result-metrics">
             <Metric label={terms.costPerPax} value={money(result.costPerPax)} />
             <Metric label={terms.systemSuggested} value={money(result.suggestedPrice)} />
           </div>
-          <div style={{display:"grid",gap:3,fontSize:12,marginBottom:12,opacity:.85}}>
-            <span>{t("Mix","人数构成")}: {result.adultPax} {t("Adults","成人")} · {result.childBedPax} {t("With Bed","占床")} · {result.childNoBedPax} {t("Without Bed","不占床")}</span>
-            <span>{t("Adult Cost / Pax","成人成本 / 人")}: {money(result.adultCostPerPax)}</span>
-            {result.childBedPax>0&&<span>{t("Child With Bed / Pax","儿童占床 / 人")}: {money(result.childBedCostPerPax)}</span>}
-            {result.childNoBedPax>0&&<span>{t("Child Without Bed / Pax","儿童不占床 / 人")}: {money(result.childNoBedCostPerPax)}</span>}
-            <span>{t("Tour Leader Allocation / Pax","领队分摊 / 人")}: {money(result.leaderAllocationPerPax)}</span>
-            <span>{t("Total Group Cost","团队总成本")}: {money(result.totalGroupCost)}</span>
-          </div>
-          {result.invalidPaxMix&&<p role="alert" style={{color:"#b42318",fontSize:12}}>{t("Invalid pax mix: child count exceeds total pax.","人数不正确：儿童人数超过总人数。")}</p>}
-          <Field label={t("Manual Final Price","手动最终报价")}>
-            <input type="number" min="0" value={pricingScenarios.find(s=>s.id===result.id)?.manualFinalPrice??""}
-              onChange={e=>setScenarioManual(result.id,e.target.value===""?"":Math.max(0,Number(e.target.value)))}
-              placeholder={money(result.roundedPrice)} />
-          </Field>
-          <div className="scenario-result-final">
-            <span>{t("Final Price / Pax","最终报价 / 人")}</span>
-            <strong>{money(result.finalPrice)}</strong>
-          </div>
-          <div className="scenario-result-foot">
-            <span>{terms.profit} <strong>{money(result.finalProfit)}</strong></span>
-            <span>{terms.margin} <strong>{pct(result.finalMargin)}</strong></span>
+          <dl className="scenario-result-breakdown">
+            <div><dt>{t("Pax Mix","人数构成")}</dt><dd>{result.adultPax} {t("Adults","成人")} · {result.childBedPax} {t("With Bed","占床")} · {result.childNoBedPax} {t("Without Bed","不占床")}</dd></div>
+            <div><dt>{t("Adult Cost / Pax","成人成本 / 人")}</dt><dd>{money(result.adultCostPerPax)}</dd></div>
+            {result.childBedPax>0&&<div><dt>{t("Child With Bed / Pax","儿童占床 / 人")}</dt><dd>{money(result.childBedCostPerPax)}</dd></div>}
+            {result.childNoBedPax>0&&<div><dt>{t("Child Without Bed / Pax","儿童不占床 / 人")}</dt><dd>{money(result.childNoBedCostPerPax)}</dd></div>}
+            <div><dt>{t("Tour Leader Allocation / Pax","领队分摊 / 人")}</dt><dd>{money(result.leaderAllocationPerPax)}</dd></div>
+            <div className="scenario-result-total"><dt>{t("Total Group Cost","团队总成本")}</dt><dd>{money(result.totalGroupCost)}</dd></div>
+          </dl>
+          {result.invalidPaxMix&&<p role="alert" className="scenario-result-error">{t("Invalid pax mix: child count exceeds total pax.","人数不正确：儿童人数超过总人数。")}</p>}
+          <div className="scenario-result-price-block">
+            <label className="scenario-result-manual">
+              <span>{t("Manual Final Price","手动最终报价")}</span>
+              <div className="scenario-result-input"><b>RM</b><input type="number" min="0" value={pricingScenarios.find(s=>s.id===result.id)?.manualFinalPrice??""}
+                onChange={e=>setScenarioManual(result.id,e.target.value===""?"":Math.max(0,Number(e.target.value)))}
+                placeholder={result.roundedPrice.toFixed(2)} /></div>
+            </label>
+            <div className="scenario-result-final">
+              <span>{t("Final Price / Pax","最终报价 / 人")}</span>
+              <strong>{money(result.finalPrice)}</strong>
+            </div>
+            <div className="scenario-result-foot">
+              <span>{terms.profit} <strong>{money(result.finalProfit)}</strong></span>
+              <span>{terms.margin} <strong>{pct(result.finalMargin)}</strong></span>
+            </div>
           </div>
         </article>)}
       </div>
