@@ -1,8 +1,8 @@
 import {CalcMode,Currency,ProfitMode,ChildCostSetup,LeaderCostRow,childSetupCost,leaderRowTotal,computeProfit,currencyRate,roundUpTo} from "@/lib/calculations";
 
-export type ScenarioValue={unitPrice:number|"";qty:number|""};
+export type ScenarioValue={unitPrice:number|"";qty:number|"";enabled?:boolean};
 export type PricingScenario={
-  id:string;pax:number;manualFinalPrice:number|"";
+  id:string;pax:number;name?:string;manualFinalPrice:number|"";
   childBedPax?:number;childNoBedPax?:number;
   leaderEnabled?:boolean;leaderCount?:number;leaderCostOverride?:number|"";
   childBedRatioOverride?:number|"";childNoBedRatioOverride?:number|"";
@@ -35,6 +35,7 @@ export type ScenarioPricingInput={
 export type ScenarioPricingResult={
   id:string;
   pax:number;
+  name?:string;
   totalGroupCost:number;
   costPerPax:number;
   adultPax:number;
@@ -65,6 +66,7 @@ export function scenarioCellPerPax(
   mainRate:number
 ){
   const value=row.values[scenario.id]||{unitPrice:"",qty:""};
+  if(value.enabled===false) return 0;
   const unit=Number(value.unitPrice)||0;
   const qty=Number(value.qty)||0;
   const pax=Math.max(1,Number(scenario.pax)||1);
@@ -119,7 +121,7 @@ export function calculateScenarioPricing(input:ScenarioPricingInput):ScenarioPri
     const finalProfit=finalPrice-costPerPax;
     const finalMargin=finalPrice?finalProfit/finalPrice:0;
     return {
-      id:scenario.id,pax,totalGroupCost,costPerPax,
+      id:scenario.id,pax,name:scenario.name,totalGroupCost,costPerPax,
       adultPax,childBedPax,childNoBedPax,adultCostPerPax,childBedCostPerPax,childNoBedCostPerPax,
       leaderGroupCost,leaderAllocationPerPax,invalidPaxMix,
       suggestedProfit,suggestedPrice,roundedPrice,
