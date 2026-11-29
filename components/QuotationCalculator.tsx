@@ -1182,7 +1182,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                 <input
                   className="scenario-unit-price-input"
                   aria-label={t(`${row.item||"Cost"} unit price for ${s.pax} pax`,`${row.item||"成本"} ${s.pax}人单价`)}
-                  type="number" min="0" disabled={value.enabled===false} value={value.unitPrice}
+                  type="number" min="0" value={value.unitPrice}
                   onChange={e=>setScenarioCell(row.id,s.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})}
                   placeholder="0.00"
                 />
@@ -1191,7 +1191,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                   <input
                     className="scenario-qty-input"
                     aria-label={t(`${row.item||"Cost"} quantity for ${s.pax} pax`,`${row.item||"成本"} ${s.pax}人数量`)}
-                    type="number" min="0" disabled={value.enabled===false} value={value.qty}
+                    type="number" min="0" value={value.qty}
                     onChange={e=>setScenarioCell(row.id,s.id,{qty:e.target.value===""?"":Math.max(0,Number(e.target.value))})}
                     placeholder="1"
                   />
