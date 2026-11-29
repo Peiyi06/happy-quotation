@@ -196,3 +196,16 @@
   .quotation-editor-shell .scenario-extra-setups>section:first-child .cost-setup-content>div:nth-of-type(2){overflow-x:auto}
   .quotation-editor-shell .scenario-extra-setups>section:first-child .cost-setup-content>div:nth-of-type(2)>div{min-width:620px}
 }
+
+
+/* Custom pricing scenario controls */
+.quotation-editor-shell .scenario-matrix-pax-head{padding-inline-end:38px!important}
+.quotation-editor-shell .scenario-custom-name{display:block;overflow-wrap:anywhere;color:var(--color-text-secondary);font-size:12px!important}
+.quotation-editor-shell .scenario-primary-label{display:block;color:var(--color-text-tertiary);font-size:10px!important}
+.quotation-editor-shell .scenario-menu-trigger{position:absolute;top:8px;right:8px;width:28px;height:28px;border:1px solid var(--color-border-default);border-radius:8px;background:#fff;color:var(--color-text-secondary);cursor:pointer;font-size:18px;line-height:1}
+.quotation-editor-shell .scenario-applicability{align-self:flex-end;border:0;background:transparent;color:var(--color-text-tertiary);font-size:10px;cursor:pointer;padding:2px 0}
+.quotation-editor-shell .scenario-applicability.scenario-na{align-self:stretch;min-height:38px;border:1px dashed var(--color-border-default);border-radius:9px;background:#f6f8fa;padding:6px}
+.unsaved-dialog.scenario-settings-dialog{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-height:calc(100dvh - 48px);overflow:auto}
+.scenario-settings-dialog h3{overflow-wrap:anywhere}
+.scenario-settings-dialog [role="alert"]{color:#b42318}
+.print-scenario-table .print-tr>span:first-child{white-space:normal;overflow-wrap:anywhere}
