@@ -183,6 +183,9 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
   const [pricingMode,setPricingMode]=useState<"single"|"scenario">("single");
   const [pricingScenarios,setPricingScenarios]=useState<PricingScenario[]>(()=>defaultPricingScenarios.map(s=>({...s})));
   const [scenarioRows,setScenarioRows]=useState<ScenarioCostRow[]>([]);
+  const [primaryScenarioId,setPrimaryScenarioId]=useState("");
+  const [scenarioMenuId,setScenarioMenuId]=useState<string|null>(null);
+  const [scenarioEditor,setScenarioEditor]=useState<{id?:string;copyId?:string;pax:string;name:string}|null>(null);
   const [scenarioLeaderOpen,setScenarioLeaderOpen]=useState(false);
   const [scenarioChildOpen,setScenarioChildOpen]=useState(false);
   const [leaderRows, setLeaderRows] = useState<LeaderCostRow[]>(defaultLeaderRows);
@@ -252,6 +255,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
       const savedScenarioPricing=source.scenarioPricing;
       if(savedScenarioPricing&&typeof savedScenarioPricing==="object"){
         if(savedScenarioPricing.mode==="scenario"||savedScenarioPricing.mode==="single") setPricingMode(savedScenarioPricing.mode);
+        setPrimaryScenarioId(typeof savedScenarioPricing.primaryScenarioId==="string"?savedScenarioPricing.primaryScenarioId:"");
         if(Array.isArray(savedScenarioPricing.scenarios)&&savedScenarioPricing.scenarios.length) setPricingScenarios(savedScenarioPricing.scenarios);
         if(Array.isArray(savedScenarioPricing.rows)&&savedScenarioPricing.rows.length) setScenarioRows(savedScenarioPricing.rows);
       }
@@ -278,7 +282,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     tourType,op,supplier,pax,mainCurrency,mainRate,
     travelerRows,leaderRows,leaderOpen,singleRoomAmount,singleRoomCurrency,profitMode,profitRate,minProfit,maxProfit,fixedProfit,roundUnit,
     childBedMode,childBedManual,childBedCurrency,childNoBedMode,childNoBedManual,childNoBedCurrency,childBedSetup,childNoBedSetup,
-    selectedType,manualQuote,pricingMode,pricingScenarios,scenarioRows
+    selectedType,manualQuote,pricingMode,pricingScenarios,scenarioRows,primaryScenarioId
   });
 
   const currentCommercialSnapshot=JSON.stringify({
@@ -287,7 +291,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     profitMode,profitRate,minProfit,maxProfit,fixedProfit,roundUnit,
     childBedMode,childBedManual,childBedCurrency,
     childNoBedMode,childNoBedManual,childNoBedCurrency,childBedSetup,childNoBedSetup,
-    selectedType,manualQuote,pricingMode,pricingScenarios,scenarioRows
+    selectedType,manualQuote,pricingMode,pricingScenarios,scenarioRows,primaryScenarioId
   });
   const commercialDirty = Boolean(
     hydrated &&
@@ -377,7 +381,11 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     pricingScenarios,scenarioRows,leaderRows,childBedSetup,childNoBedSetup
   ]);
   const scenarioResults=useMemo(()=>calculateScenarioPricing(scenarioPricingInput),[scenarioPricingInput]);
-  const primaryScenarioResult=scenarioResults[0]||null;
+  const primaryScenarioResult=scenarioResults.find(r=>r.id===primaryScenarioId)||scenarioResults[0]||null;
+  const scenarioEditorSource=pricingScenarios.find(s=>s.id===(scenarioEditor?.id||scenarioEditor?.copyId));
+  const scenarioEditorChildCount=(scenarioEditorSource?.childBedPax||0)+(scenarioEditorSource?.childNoBedPax||0);
+  const scenarioEditorInvalidChildren=!!scenarioEditor&&scenarioEditorChildCount>Number(scenarioEditor.pax);
+  const scenarioEditorDuplicate=!!scenarioEditor&&pricingScenarios.some(s=>s.id!==scenarioEditor.id&&s.pax===Number(scenarioEditor.pax)&&(s.name||"").trim().toLowerCase()===scenarioEditor.name.trim().toLowerCase());
   const calc = {
     travelerPerPax:calculationResult.travelerPerPax,
     leaderTotal:calculationResult.leaderTotal,
@@ -420,6 +428,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     if(r.id!==rowId) return r;
     const current=r.values[scenarioId]||{unitPrice:"",qty:1};
     const next:ScenarioValue={
+      ...current,...patch,
       unitPrice:patch.unitPrice===undefined?current.unitPrice:patch.unitPrice,
       qty:patch.qty===undefined?current.qty:patch.qty
     };
@@ -439,17 +448,26 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     setPricingScenarios(items=>items.map(s=>s.id===id?{...s,...patch}:s));
   const applyScenarioSettings=(key:keyof PricingScenario,value:PricingScenario[keyof PricingScenario])=>
     setPricingScenarios(items=>items.map(s=>({...s,[key]:value})));
-  const addPricingScenario=()=>{
-    const raw=window.prompt(t("Enter pax for the new scenario","请输入新 Scenario 的人数"));
-    if(!raw) return;
-    const next=Math.max(1,Math.round(Number(raw)||0));
-    if(!next||pricingScenarios.some(s=>s.pax===next)) return;
-    const id=`pax-${next}-${uid()}`;
-    setPricingScenarios(items=>[...items,{id,pax:next,manualFinalPrice:"" as const}].sort((a,b)=>a.pax-b.pax));
-    setScenarioRows(rows=>rows.map(row=>({...row,values:{...row.values,[id]:{unitPrice:"",qty:1}}})));
+  const addPricingScenario=()=>setScenarioEditor({pax:"4",name:""});
+  const saveScenarioEditor=()=>{
+    if(!scenarioEditor) return;
+    const next=Number(scenarioEditor.pax);
+    if(!Number.isSafeInteger(next)||next<1||scenarioEditorInvalidChildren) return;
+    const name=scenarioEditor.name.trim();
+    if(pricingScenarios.some(s=>s.id!==scenarioEditor.id&&s.pax===next&&(s.name||"").trim().toLowerCase()===name.toLowerCase())) return;
+    if(scenarioEditor.id){
+      updateScenarioSettings(scenarioEditor.id,{pax:next,name});
+    }else{
+      const source=pricingScenarios.find(s=>s.id===scenarioEditor.copyId);
+      const id=`pax-${next}-${uid()}`;
+      setPricingScenarios(items=>[...items,{...(source||{}),id,pax:next,name,manualFinalPrice:"" as const}].sort((a,b)=>a.pax-b.pax));
+      setScenarioRows(rows=>rows.map(row=>({...row,values:{...row.values,[id]:source&&row.values[source.id]?{...row.values[source.id]}:{unitPrice:"",qty:1}}})));
+    }
+    setScenarioEditor(null);
   };
   const removePricingScenario=(id:string)=>{
     if(pricingScenarios.length<=1) return;
+    if(primaryScenarioResult?.id===id) setPrimaryScenarioId(pricingScenarios.find(s=>s.id!==id)?.id||"");
     setPricingScenarios(items=>items.filter(s=>s.id!==id));
     setScenarioRows(rows=>rows.map(row=>{const values={...row.values};delete values[id];return {...row,values};}));
   };
@@ -466,13 +484,17 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
   const removeLeader = (id:string) => setLeaderRows(rows=>rows.length>1?rows.filter(r=>r.id!==id):rows);
 
   const saveQuotation = async (): Promise<boolean> => {
+    if(pricingMode==="scenario"&&scenarioResults.some(r=>r.invalidPaxMix)){
+      setSaveMessage(t("Cannot save: child count exceeds total pax in one or more scenarios.","无法保存：一个或多个场景的儿童人数超过总人数。"));
+      return false;
+    }
     setSaving(true);
     setSaveMessage("");
 
     const quotationData = {tourType,op:op || currentStaffName,opStaffId:initialQuotation?.quotation_data?.opStaffId || initialQuotation?.owner_id || currentStaffId,supplier,pax,mainCurrency,mainRate,customerContact,departureCity,flightInformation,
       flightTotalPrice,flightPriceCurrency,flightTicketType:flightTicketType.code,
       itineraryDays:travelDuration.days,itineraryLabel:travelDuration.label,
-      travelerRows,leaderRows,leaderOpen,singleRoomAmount,singleRoomCurrency,hasLeader,profitMode,profitRate,minProfit,maxProfit,fixedProfit,roundUnit,childBedMode,childBedManual,childBedCurrency,childNoBedMode,childNoBedManual,childNoBedCurrency,childBedSetup,childNoBedSetup,selectedType:effectiveSelectedType,manualQuote,calculationInput:{...calculationInput,selectedType:effectiveSelectedType},calculationResult,scenarioPricing:{version:1,mode:pricingMode,scenarios:pricingScenarios,rows:scenarioRows,results:scenarioResults},sourceInquiryId:resolvedSourceInquiryId,sourceInquiryNo:resolvedSourceInquiryNo,sourceInquirySnapshot:resolvedSourceInquirySnapshot};
+      travelerRows,leaderRows,leaderOpen,singleRoomAmount,singleRoomCurrency,hasLeader,profitMode,profitRate,minProfit,maxProfit,fixedProfit,roundUnit,childBedMode,childBedManual,childBedCurrency,childNoBedMode,childNoBedManual,childNoBedCurrency,childBedSetup,childNoBedSetup,selectedType:effectiveSelectedType,manualQuote,calculationInput:{...calculationInput,selectedType:effectiveSelectedType},calculationResult,scenarioPricing:{version:1,mode:pricingMode,primaryScenarioId:primaryScenarioResult?.id||"",scenarios:pricingScenarios,rows:scenarioRows,results:scenarioResults},sourceInquiryId:resolvedSourceInquiryId,sourceInquiryNo:resolvedSourceInquiryNo,sourceInquirySnapshot:resolvedSourceInquirySnapshot};
     const payload = {
       source_inquiry_id: resolvedSourceInquiryId || "",
       title: quoteTitle || customerName || destination || "Untitled Quotation",
@@ -886,7 +908,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
         <PrintSectionNo no="09" title={t("Pax Scenario Comparison","人数情境比较")}>
           <div className="print-table print-scenario-table">
             <div className="print-tr print-th"><span>{t("Pax","人数")}</span><span>{terms.costPerPax}</span><span>{terms.systemSuggested}</span><span>{terms.finalPrice}</span><span>{terms.profit}</span><span>{terms.margin}</span></div>
-            {scenarioResults.map(row=><div className="print-tr" key={row.id}><span>{row.pax}</span><span>{money(row.costPerPax)}</span><span>{money(row.roundedPrice)}</span><span><strong>{money(row.finalPrice)}</strong></span><span>{money(row.finalProfit)}</span><span>{pct(row.finalMargin)}</span></div>)}
+            {scenarioResults.map(row=><div className="print-tr" key={row.id}><span>{row.pax}{row.name?` · ${row.name}`:""}</span><span>{money(row.costPerPax)}</span><span>{money(row.roundedPrice)}</span><span><strong>{money(row.finalPrice)}</strong></span><span>{money(row.finalProfit)}</span><span>{pct(row.finalMargin)}</span></div>)}
           </div>
         </PrintSectionNo>
         <PrintFooter quotationNo={initialQuotation?.quotation_no||"Draft"} page="5" total={printTotalPages}/>
@@ -1111,9 +1133,9 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
       </div>
     </Section>
     </> : <Section
-      title={t("Scenario Cost Matrix","人数成本矩阵")}
+      title={t("Scenario Cost Matrix","场景成本矩阵")}
       action={<div className="scenario-section-actions no-print">
-        <button className="btn" type="button" onClick={addPricingScenario}>{t("+ Add Pax","+ 新增人数")}</button>
+        <button className="btn" type="button" onClick={addPricingScenario}>{t("+ Add Scenario","+ 新增场景")}</button>
         <button className="btn" type="button" onClick={addScenarioRow}>{t("+ Add Cost Row","+ 新增成本项目")}</button>
       </div>}
     >
@@ -1129,7 +1151,9 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               <strong>{s.pax}</strong>
               <span>Pax</span>
             </div>
-            <button type="button" className="scenario-remove-pax no-print" onClick={()=>removePricingScenario(s.id)} disabled={pricingScenarios.length<=1}>×</button>
+            {s.name&&<small className="scenario-custom-name">{s.name}</small>}
+            {primaryScenarioResult?.id===s.id&&<small className="scenario-primary-label">{t("Primary","主要方案")}</small>}
+            <button type="button" className="scenario-menu-trigger no-print" aria-label={t("Scenario actions","场景操作")} onClick={()=>setScenarioMenuId(s.id)}>⋯</button>
             <div className="scenario-cell-labels">
               <span>{terms.unitPrice}</span>
             </div>
@@ -1154,6 +1178,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
             {pricingScenarios.map(s=>{
               const value=row.values[s.id]||{unitPrice:"",qty:1};
               return <div className="scenario-cost-cell" key={s.id}>
+                {value.enabled===false?<button type="button" className="scenario-applicability scenario-na no-print" onClick={()=>setScenarioCell(row.id,s.id,{enabled:true})}>{t("Not applicable · Enable","不适用 · 启用")}</button>:<>
                 <input
                   className="scenario-unit-price-input"
                   aria-label={t(`${row.item||"Cost"} unit price for ${s.pax} pax`,`${row.item||"成本"} ${s.pax}人单价`)}
@@ -1171,6 +1196,8 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                     placeholder="1"
                   />
                 </div>
+                <button type="button" className="scenario-applicability no-print" onClick={()=>setScenarioCell(row.id,s.id,{enabled:false})}>{t("Exclude","排除")}</button>
+                </>}
               </div>;
             })}
           </div>)}
@@ -1199,7 +1226,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
             </div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(215px,1fr))",gap:10,marginTop:12}}>
               {pricingScenarios.map(s=><div key={s.id} style={{border:"1px solid #e1e5ec",borderRadius:10,padding:12,display:"grid",gap:8}}>
-                <strong>{s.pax} Pax</strong>
+                <strong>{s.pax} Pax{s.name?` · ${s.name}`:""}</strong>
                 <label style={{display:"flex",gap:7,alignItems:"center"}}><input type="checkbox" checked={!!s.leaderEnabled} onChange={e=>updateScenarioSettings(s.id,{leaderEnabled:e.target.checked})}/>{t("Include Tour Leader","包含领队")}</label>
                 <Field label={t("Leader Qty","领队人数")}><input type="number" min="1" step="1" disabled={!s.leaderEnabled} value={s.leaderCount??1} onChange={e=>updateScenarioSettings(s.id,{leaderCount:Math.max(1,Math.floor(Number(e.target.value)||1))})}/></Field>
                 <Field label={t("Custom Total (RM, optional)","自定义领队总成本（RM，可留空）")}><input type="number" min="0" disabled={!s.leaderEnabled} value={s.leaderCostOverride??""} onChange={e=>updateScenarioSettings(s.id,{leaderCostOverride:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder={t("Use shared rows","使用共用成本")}/></Field>
@@ -1222,7 +1249,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               {pricingScenarios.map(s=>{
                 const result=scenarioResults.find(r=>r.id===s.id);
                 return <div key={s.id} style={{border:"1px solid #e1e5ec",borderRadius:10,padding:12,display:"grid",gap:8}}>
-                  <strong>{s.pax} Pax</strong>
+                  <strong>{s.pax} Pax{s.name?` · ${s.name}`:""}</strong>
                   <Field label={t("Child With Bed Pax","儿童占床人数")}><input type="number" min="0" max={s.pax} step="1" value={s.childBedPax??0} onChange={e=>updateScenarioSettings(s.id,{childBedPax:Math.max(0,Math.floor(Number(e.target.value)||0))})}/></Field>
                   <Field label={t("Child Without Bed Pax","儿童不占床人数")}><input type="number" min="0" max={s.pax} step="1" value={s.childNoBedPax??0} onChange={e=>updateScenarioSettings(s.id,{childNoBedPax:Math.max(0,Math.floor(Number(e.target.value)||0))})}/></Field>
                   <small>{t("Adults","成人")}: {result?.adultPax??s.pax} · {t("Children","儿童")}: {(result?.childBedPax||0)+(result?.childNoBedPax||0)}</small>
@@ -1249,7 +1276,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
       <div className="scenario-result-grid">
         {scenarioResults.map(result=><article className="scenario-result-card" key={result.id}>
           <div className="scenario-result-head">
-            <div><span>{t("SCENARIO","人数方案")}</span><strong>{result.pax} Pax</strong></div>
+            <div><span>{t("SCENARIO","人数方案")}</span><strong>{result.pax} Pax{result.name?` · ${result.name}`:""}</strong></div>
             <span className="scenario-result-days">{travelDuration.days||"—"} {t("Days","天")}</span>
           </div>
           <div className="scenario-result-metrics">
@@ -1546,6 +1573,16 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     </section>}
     </section>
 
+    {scenarioMenuId&&(()=>{const s=pricingScenarios.find(item=>item.id===scenarioMenuId);return s?<div className="unsaved-overlay no-print" role="dialog" aria-modal="true" aria-label={t("Scenario actions","场景操作")}><div className="unsaved-dialog scenario-settings-dialog"><h3>{s.pax} Pax{s.name?` · ${s.name}`:""}</h3><button type="button" className="btn" onClick={()=>{setScenarioMenuId(null);setScenarioEditor({id:s.id,pax:String(s.pax),name:s.name||""});}}>{t("Edit Scenario","编辑场景")}</button><button type="button" className="btn" onClick={()=>{setScenarioMenuId(null);setScenarioEditor({copyId:s.id,pax:String(s.pax),name:s.name?`${s.name} Copy`:""});}}>{t("Duplicate Scenario","复制场景")}</button><button type="button" className="btn" disabled={primaryScenarioResult?.id===s.id} onClick={()=>{setPrimaryScenarioId(s.id);setScenarioMenuId(null);}}>{t("Set as Primary","设为主要方案")}</button><button type="button" className="btn" disabled={pricingScenarios.length<=1} onClick={()=>{if(window.confirm(t("Delete this scenario?","删除此场景？"))){removePricingScenario(s.id);setScenarioMenuId(null);}}}>{t("Delete Scenario","删除场景")}</button><button type="button" className="btn" onClick={()=>setScenarioMenuId(null)}>{t("Cancel","取消")}</button></div></div>:null;})()}
+    {scenarioEditor&&<div className="unsaved-overlay no-print" role="dialog" aria-modal="true" aria-label={t("Scenario settings","场景设置")}><div className="unsaved-dialog scenario-settings-dialog">
+      <h3>{scenarioEditor.id?t("Edit Scenario","编辑场景"):t("Add Scenario","新增场景")}</h3>
+      <Field label={t("Number of Pax","人数")}><input type="number" min="1" step="1" value={scenarioEditor.pax} onChange={e=>setScenarioEditor({...scenarioEditor,pax:e.target.value})}/></Field>
+      <Field label={t("Scenario Name (Optional)","场景名称（选填）")}><input value={scenarioEditor.name} onChange={e=>setScenarioEditor({...scenarioEditor,name:e.target.value})}/></Field>
+      {!scenarioEditor.id&&<Field label={t("Copy from","复制来源")}><select value={scenarioEditor.copyId||""} onChange={e=>setScenarioEditor({...scenarioEditor,copyId:e.target.value||undefined})}><option value="">{t("Blank scenario","空白场景")}</option>{pricingScenarios.map(s=><option key={s.id} value={s.id}>{s.pax} Pax{s.name?` · ${s.name}`:""}</option>)}</select></Field>}
+      {scenarioEditorInvalidChildren&&<small role="alert">{t("Child count exceeds the requested total pax.","儿童人数超过所设置的总人数。")}</small>}
+      {scenarioEditorDuplicate&&<small role="alert">{t("Use a distinct name for the same pax.","相同人数请使用不同场景名称。")}</small>}
+      <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button type="button" className="btn" onClick={()=>setScenarioEditor(null)}>{t("Cancel","取消")}</button><button type="button" className="btn primary" onClick={saveScenarioEditor} disabled={!Number.isSafeInteger(Number(scenarioEditor.pax))||Number(scenarioEditor.pax)<1||scenarioEditorDuplicate||scenarioEditorInvalidChildren}>{t("Save","保存")}</button></div>
+    </div></div>}
     {pendingHref && <div className="unsaved-overlay no-print" role="dialog" aria-modal="true">
       <div className="unsaved-dialog">
         <div className="unsaved-icon">!</div>
