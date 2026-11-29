@@ -332,7 +332,7 @@ export default async function QuotationDetailPage({
           </tr></thead>
           <tbody>
             {savedScenarioResults.map((result:any)=><tr key={result.id||result.pax}>
-              <td><strong>{result.pax} Pax</strong></td>
+              <td><strong>{result.pax} Pax{result.name?` · ${result.name}`:""}</strong></td>
               <td>{money(Number(result.costPerPax)||0)}</td>
               <td>{money(Number(result.suggestedPrice)||0)}</td>
               <td><strong>{money(Number(result.finalPrice)||0)}</strong></td>
