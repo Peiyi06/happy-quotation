@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {useWorkspaceLanguage} from "@/components/WorkspaceLanguage";
 import {quotationTerminology} from "@/lib/quotationTerminology";
@@ -106,6 +107,96 @@ const createDefaultChildSetup = (): ChildCostSetup => ({
     {id:uid(),item:"机场接送",direction:"cost",mode:"整团",unitPrice:"",qty:1,currency:"RM",note:""}
   ]
 });
+
+
+// Render cost actions outside the clipped/scrollable ledger, preserving its layout.
+function CostRowActions({t,note,onNote,onDuplicate,onDelete}:{t:(en:string,zh:string)=>string;note:string;onNote:(note:string)=>void;onDuplicate:()=>void;onDelete:()=>void}){
+  const [open,setOpen]=useState(false);
+  const [position,setPosition]=useState<{left:number;top:number;maxHeight:number}|null>(null);
+  const trigger=useRef<HTMLElement>(null);
+  const panel=useRef<HTMLDivElement>(null);
+  const id=useId();
+  const close=(restoreFocus=false)=>{
+    setOpen(false);
+    if(restoreFocus) trigger.current?.focus({preventScroll:true});
+  };
+  useLayoutEffect(()=>{
+    if(!open) return;
+    const place=()=>{
+      const anchor=trigger.current;
+      const menu=panel.current;
+      if(!anchor||!menu) return;
+      const rect=anchor.getBoundingClientRect();
+      const viewportWidth=document.documentElement.clientWidth;
+      const viewportHeight=document.documentElement.clientHeight;
+      const margin=8,gap=6;
+      if(rect.bottom<=0||rect.top>=viewportHeight||rect.right<=0||rect.left>=viewportWidth){
+        setOpen(false);
+        return;
+      }
+      const width=menu.offsetWidth;
+      const naturalHeight=menu.scrollHeight+menu.offsetHeight-menu.clientHeight;
+      const below=Math.max(0,viewportHeight-margin-rect.bottom-gap);
+      const above=Math.max(0,rect.top-margin-gap);
+      const upward=naturalHeight>below&&above>below;
+      const maxHeight=upward?above:below;
+      const height=Math.min(naturalHeight,maxHeight);
+      const left=Math.max(margin,Math.min(rect.right-width,viewportWidth-margin-width));
+      const top=upward?rect.top-gap-height:rect.bottom+gap;
+      setPosition({left,top,maxHeight});
+    };
+    place();
+    const onResize=()=>place();
+    const onScroll=(event:Event)=>{
+      if(event.target instanceof Node&&panel.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    const onPointerDown=(event:PointerEvent)=>{
+      if(!(event.target instanceof Node)) return;
+      if(!trigger.current?.contains(event.target)&&!panel.current?.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){
+        event.preventDefault();
+        setOpen(false);
+        trigger.current?.focus({preventScroll:true});
+      }
+    };
+    const onFocusIn=(event:FocusEvent)=>{
+      if(!(event.target instanceof Node)) return;
+      if(!trigger.current?.contains(event.target)&&!panel.current?.contains(event.target)) setOpen(false);
+    };
+    window.addEventListener("resize",onResize);
+    window.addEventListener("scroll",onScroll,true);
+    document.addEventListener("pointerdown",onPointerDown);
+    document.addEventListener("keydown",onKeyDown);
+    document.addEventListener("focusin",onFocusIn);
+    return ()=>{
+      window.removeEventListener("resize",onResize);
+      window.removeEventListener("scroll",onScroll,true);
+      document.removeEventListener("pointerdown",onPointerDown);
+      document.removeEventListener("keydown",onKeyDown);
+      document.removeEventListener("focusin",onFocusIn);
+    };
+  },[open]);
+  useLayoutEffect(()=>{
+    if(open&&position) panel.current?.focus({preventScroll:true});
+    // Only focus once when the menu first becomes visible, not on reposition.
+  },[open,!!position]);
+  return <details className="traveller-cost-more no-print" open={open}>
+    <summary ref={trigger} aria-label={t("More actions","更多操作")} aria-expanded={open} aria-controls={open?id:undefined}
+      onClick={event=>{event.preventDefault();if(open){close(true);}else{setPosition(null);setOpen(true);}}}>•••</summary>
+    {open&&typeof document!=="undefined"&&createPortal(
+      <div className="quotation-editor-shell no-print" style={{display:"contents"}}>
+        <div id={id} ref={panel} role="group" aria-label={t("Cost row actions","成本项目操作")} tabIndex={-1}
+          className="traveller-cost-more-menu" style={{position:"fixed",right:"auto",left:position?.left??0,top:position?.top??0,width:"min(240px, calc(100vw - 16px))",boxSizing:"border-box",maxHeight:position?.maxHeight??"calc(100vh - 16px)",overflowY:"auto",overscrollBehavior:"contain",visibility:position?"visible":"hidden",zIndex:1000,outline:"none"}}>
+          <label><span>{t("Remarks","备注")}</span><input value={note} onChange={event=>onNote(event.target.value)} placeholder={t("Add remark","添加备注")}/></label>
+          <button type="button" onClick={()=>{close(true);onDuplicate();}}>{t("Duplicate","复制")}</button>
+          <button type="button" className="danger-link" onClick={()=>{close();onDelete();}}>{t("Delete","删除")}</button>
+        </div>
+      </div>,document.body)}
+  </details>;
+}
 
 export default function QuotationCalculator({workspaceMode=false,quotationId,initialQuotation,currentStaffId="",currentStaffName="",sourceInquiryId="",sourceInquiryNo="",sourceInquirySnapshot}:CalculatorProps) {
   const router = useRouter();
@@ -1115,17 +1206,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                   <small>{t("Total","总计")} {money(total)}</small>
                 </div>
 
-                <details className="traveller-cost-more no-print">
-                  <summary aria-label={t("More actions","更多操作")}>•••</summary>
-                  <div className="traveller-cost-more-menu">
-                    <label>
-                      <span>{t("Remarks","备注")}</span>
-                      <input value={r.note} onChange={e=>setTraveler(r.id,{note:e.target.value})} placeholder={t("Add remark","添加备注")}/>
-                    </label>
-                    <button type="button" onClick={()=>duplicateTraveler(r.id)}>{t("Duplicate","复制")}</button>
-                    <button type="button" className="danger-link" onClick={()=>removeTraveler(r.id)}>{t("Delete","删除")}</button>
-                  </div>
-                </details>
+                <CostRowActions t={t} note={r.note||""} onNote={note=>setTraveler(r.id,{note})} onDuplicate={()=>duplicateTraveler(r.id)} onDelete={()=>removeTraveler(r.id)}/>
               </div>
             </div>
           })}
@@ -1382,14 +1463,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                     <strong>{money(total)}</strong>
                     <small>{t("Per-pax allocation is kept in Print / PDF","每人分摊保留于打印 / PDF")}</small>
                   </div>
-                  <details className="traveller-cost-more no-print">
-                    <summary aria-label={t("More actions","更多操作")}>•••</summary>
-                    <div className="traveller-cost-more-menu">
-                      <label><span>{t("Remarks","备注")}</span><input value={r.note} onChange={e=>setLeader(r.id,{note:e.target.value})} placeholder={t("Add remark","添加备注")}/></label>
-                      <button type="button" onClick={()=>duplicateLeader(r.id)}>{t("Duplicate","复制")}</button>
-                      <button type="button" className="danger-link" onClick={()=>removeLeader(r.id)}>{t("Delete","删除")}</button>
-                    </div>
-                  </details>
+                  <CostRowActions t={t} note={r.note||""} onNote={note=>setLeader(r.id,{note})} onDuplicate={()=>duplicateLeader(r.id)} onDelete={()=>removeLeader(r.id)}/>
                 </div>
               </div>
             })}
