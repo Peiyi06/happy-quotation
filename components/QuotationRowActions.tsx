@@ -1,4 +1,5 @@
 "use client";
+import ViewportActionPopover from "@/components/ViewportActionPopover";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {useWorkspaceLanguage} from "@/components/WorkspaceLanguage";
@@ -6,7 +7,6 @@ import {useWorkspaceLanguage} from "@/components/WorkspaceLanguage";
 export default function QuotationRowActions({id}:{id:string}){
   const router=useRouter();
   const [busy,setBusy]=useState(false);
-  const [open,setOpen]=useState(false);
   const {language}=useWorkspaceLanguage();
   const t=(en:string,zh:string)=>language==="zh"?zh:en;
 
@@ -27,25 +27,9 @@ export default function QuotationRowActions({id}:{id:string}){
     router.refresh();
   }
 
-  return <div className="quotation-row-actions">
-    <button
-      className="quotation-row-more-trigger"
-      type="button"
-      aria-expanded={open}
-      aria-label={t("More actions","更多操作")}
-      onClick={()=>setOpen(v=>!v)}
-    >
-      •••
-    </button>
-    {open&&<div className="quotation-row-more-menu">
-      <button
-        className="quotation-row-delete"
-        type="button"
-        disabled={busy}
-        onClick={()=>{setOpen(false);void hideQuotation();}}
-      >
-        {busy?t("Hiding...","处理中..."):t("Delete","删除")}
-      </button>
-    </div>}
-  </div>;
+  return <ViewportActionPopover label={t("More actions","更多操作")} wrapperClass="quotation-row-actions" triggerClass="quotation-row-more-trigger" panelClass="quotation-row-more-menu" width={132}>
+    {close=><button className="quotation-row-delete" type="button" disabled={busy} onClick={()=>{close();void hideQuotation();}}>
+      {busy?t("Hiding...","处理中..."):t("Delete","删除")}
+    </button>}
+  </ViewportActionPopover>;
 }

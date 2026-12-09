@@ -1,4 +1,5 @@
 "use client";
+import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +10,6 @@ export default function QuotationDetailMoreActions({
   id,
   canMoveToTrash=false
 }:{id:string;canMoveToTrash?:boolean}){
-  const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const router=useRouter();
   const {language}=useWorkspaceLanguage();
@@ -36,26 +36,10 @@ export default function QuotationDetailMoreActions({
     router.refresh();
   }
 
-  return <div className="quotation-detail-more">
-    <button
-      className="btn quotation-detail-more-trigger"
-      type="button"
-      aria-expanded={open}
-      aria-label={t("More actions","更多操作")}
-      onClick={()=>setOpen(v=>!v)}
-    >
-      •••
-    </button>
-    {open&&<div className="quotation-detail-more-menu" onClick={()=>setOpen(false)}>
-      <DuplicateQuotationButton id={id} compact />
-      {canMoveToTrash&&<button
-        type="button"
-        className="quotation-detail-menu-action quotation-detail-menu-action-danger"
-        disabled={busy}
-        onClick={(event)=>{event.stopPropagation();void moveToTrash();}}
-      >
+  return <ViewportActionPopover label={t("More actions","更多操作")} wrapperClass="quotation-detail-more" triggerClass="btn quotation-detail-more-trigger" panelClass="quotation-detail-more-menu" width={190}>
+    {close=><><DuplicateQuotationButton id={id} compact />
+      {canMoveToTrash&&<button type="button" className="quotation-detail-menu-action quotation-detail-menu-action-danger" disabled={busy} onClick={()=>{close();void moveToTrash();}}>
         {busy?t("Moving...","移至回收站中..."):t("Move to Trash","移至回收站")}
-      </button>}
-    </div>}
-  </div>;
+      </button>}</>}
+  </ViewportActionPopover>;
 }
