@@ -3,13 +3,13 @@ import {useId,useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 
 type Props={
-  label:string; title?:string; wrapperClass:string; triggerClass?:string; panelClass:string;
+  label:string; title?:string; triggerContent?:ReactNode; align?: "start"|"end"; wrapperClass:string; triggerClass?:string; panelClass:string;
   scope?:string; width:number; disclosure?:boolean; closeOnAction?:boolean;
   children:(close:()=>void)=>ReactNode;
 };
 
 // Portal escapes clipped and horizontally scrollable cards without altering their layout.
-export default function ViewportActionPopover({label,title,wrapperClass,triggerClass,panelClass,scope,width,disclosure=false,closeOnAction=false,children}:Props){
+export default function ViewportActionPopover({label,title,triggerContent,align="end",wrapperClass,triggerClass,panelClass,scope,width,disclosure=false,closeOnAction=false,children}:Props){
   const [open,setOpen]=useState(false);
   const [position,setPosition]=useState<{left:number;top:number;maxHeight:number;width:number}|null>(null);
   const anchor=useRef<HTMLElement|null>(null);
@@ -41,7 +41,7 @@ export default function ViewportActionPopover({label,title,wrapperClass,triggerC
       const upward=naturalHeight>below&&above>below;
       const maxHeight=upward?above:below;
       const height=Math.min(naturalHeight,maxHeight);
-      const left=Math.max(margin,Math.min(rect.right-menuWidth,vw-margin-menuWidth));
+      const left=Math.max(margin,Math.min(align==="start"?rect.left:rect.right-menuWidth,vw-margin-menuWidth));
       const top=upward?rect.top-gap-height:rect.bottom+gap;
       setPosition({left,top,maxHeight,width:menuWidth});
     };
@@ -63,7 +63,7 @@ export default function ViewportActionPopover({label,title,wrapperClass,triggerC
       document.removeEventListener("focusin",focus);
       document.removeEventListener("keydown",key);
     };
-  },[open,width]);
+  },[open,width,align]);
   const positioned=position!==null;
   useLayoutEffect(()=>{
     if(open&&positioned)panel.current?.focus({preventScroll:true});
@@ -83,7 +83,7 @@ export default function ViewportActionPopover({label,title,wrapperClass,triggerC
     <summary ref={node=>{anchor.current=node;}} {...common} onClick={e=>{e.preventDefault();toggle();}}>•••</summary>
     {content}
   </details>:<div className={wrapperClass}>
-    <button ref={node=>{anchor.current=node;}} {...common} className={triggerClass} type="button" onClick={toggle}>•••</button>
+    <button ref={node=>{anchor.current=node;}} {...common} className={triggerClass} type="button" onClick={toggle}>{triggerContent??"•••"}</button>
     {content}
   </div>;
 }

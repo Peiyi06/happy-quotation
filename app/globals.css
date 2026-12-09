@@ -23512,3 +23512,14 @@ td,
   font-size:10px;
   line-height:1.4;
 }
+
+
+/* Keep centered dialogs usable when the viewport is shorter than their content. */
+@media screen{
+  .quotation-type-modal,.unsaved-modal,.unsaved-dialog{
+    max-height:calc(100vh - 48px);
+    max-height:calc(100dvh - 48px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+}

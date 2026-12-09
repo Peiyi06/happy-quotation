@@ -1,4 +1,5 @@
 "use client";
+import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useEffect,useMemo,useRef,useState } from "react";
 import { useRouter } from "next/navigation";
@@ -36,7 +37,6 @@ export default function InquiryEditor({initialInquiry,currentStaffName,backHref=
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState("");
   const [copyMessage,setCopyMessage]=useState("");
-  const [showCopyMenu,setShowCopyMenu]=useState(false);
   const [isDirty,setIsDirty]=useState(false);
   const [pendingHref,setPendingHref]=useState<string|null>(null);
   const [showUnsavedPrompt,setShowUnsavedPrompt]=useState(false);
@@ -230,17 +230,12 @@ export default function InquiryEditor({initialInquiry,currentStaffName,backHref=
             inquiryContext={{departureCity,destination,travelStartDate:startDate,travelEndDate:endDate,pax,budget,tourType}}
             onApply={applyAiIntake}
           />
-          <div className="customer-request-copy-menu">
-            <button className="btn customer-request-copy-trigger" type="button" aria-expanded={showCopyMenu} onClick={()=>setShowCopyMenu(v=>!v)}>
-              {t("Request Template","资料收集模板")} <span className="customer-request-copy-chevron" aria-hidden="true"></span>
-            </button>
-            {showCopyMenu&&<div className="customer-request-copy-popover">
-              <div className="customer-request-copy-group customer-request-copy-language-group">
-                <button type="button" onClick={()=>{setShowCopyMenu(false);void copyText(requestTemplateText("zh"),"Request template");}}>中文</button>
-                <button type="button" onClick={()=>{setShowCopyMenu(false);void copyText(requestTemplateText("en"),"Request template");}}>English</button>
-              </div>
+          <ViewportActionPopover label={t("Request Template","资料收集模板")} wrapperClass="customer-request-copy-menu" triggerClass="btn customer-request-copy-trigger" panelClass="customer-request-copy-popover" width={184} triggerContent={<>{t("Request Template","资料收集模板")} <span className="customer-request-copy-chevron" aria-hidden="true"></span></>}>
+            {close=><div className="customer-request-copy-group customer-request-copy-language-group">
+              <button type="button" onClick={()=>{close();void copyText(requestTemplateText("zh"),"Request template");}}>中文</button>
+              <button type="button" onClick={()=>{close();void copyText(requestTemplateText("en"),"Request template");}}>English</button>
             </div>}
-          </div>
+          </ViewportActionPopover>
         </div>
       </div>
       {copyMessage&&<div className="copy-feedback">{copyMessage}</div>}
