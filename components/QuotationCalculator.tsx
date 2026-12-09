@@ -1,4 +1,5 @@
 "use client";
+import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -107,6 +108,15 @@ const createDefaultChildSetup = (): ChildCostSetup => ({
   ]
 });
 
+
+function CostRowActions({t,note,onNote,onDuplicate,onDelete}:{t:(en:string,zh:string)=>string;note:string;onNote:(note:string)=>void;onDuplicate:()=>void;onDelete:()=>void}){
+  return <ViewportActionPopover label={t("More actions","更多操作")} wrapperClass="traveller-cost-more no-print" panelClass="traveller-cost-more-menu" scope="quotation-editor-shell" width={240} disclosure>
+    {close=><><label><span>{t("Remarks","备注")}</span><input value={note} onChange={event=>onNote(event.target.value)} placeholder={t("Add remark","添加备注")}/></label>
+      <button type="button" onClick={()=>{close();onDuplicate();}}>{t("Duplicate","复制")}</button>
+      <button type="button" className="danger-link" onClick={()=>{close();onDelete();}}>{t("Delete","删除")}</button></>}
+  </ViewportActionPopover>;
+}
+
 export default function QuotationCalculator({workspaceMode=false,quotationId,initialQuotation,currentStaffId="",currentStaffName="",sourceInquiryId="",sourceInquiryNo="",sourceInquirySnapshot}:CalculatorProps) {
   const router = useRouter();
   const {language}=useWorkspaceLanguage();
@@ -170,7 +180,6 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
   const [saving, setSaving] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
-  const [showHeaderMore,setShowHeaderMore]=useState(false);
   const baselineRef = useRef("");
   const commercialBaselineRef = useRef("");
   const [tourType, setTourType] = useState("");
@@ -932,12 +941,9 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
         {workspaceMode&&<button className="btn quotation-editor-back" type="button" onClick={()=>{const href=quotationId?"/quotations/"+quotationId:"/quotations";if(isDirty)setPendingHref(href);else router.push(href);}}>{t("‹ Back","‹ 返回")}</button>}
         <button className="btn ghost quote-action-secondary" type="button" onClick={handlePrintPdf}>{t("Print / PDF","打印 / PDF")}</button>
         {workspaceMode
-          ?<div className="quotation-header-more">
-              <button className="btn quotation-header-more-trigger" type="button" aria-expanded={showHeaderMore} aria-label={t("More actions","更多操作")} onClick={()=>setShowHeaderMore(v=>!v)}>•••</button>
-              {showHeaderMore&&<div className="quotation-header-more-menu">
-                <button type="button" className="quotation-header-reset" onClick={()=>{setShowHeaderMore(false);resetAll();}}>{t("Reset Quotation","重置报价")}</button>
-              </div>}
-            </div>
+          ?<ViewportActionPopover label={t("More actions","更多操作")} wrapperClass="quotation-header-more" triggerClass="btn quotation-header-more-trigger" panelClass="quotation-header-more-menu" scope="quotation-editor-shell" width={178}>
+              {close=><button type="button" className="quotation-header-reset" onClick={()=>{close();resetAll();}}>{t("Reset Quotation","重置报价")}</button>}
+            </ViewportActionPopover>
           :<button className="btn danger quote-action-danger" onClick={resetAll}>{t("Reset","重置")}</button>}
       </div>
     </header>
@@ -1115,17 +1121,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                   <small>{t("Total","总计")} {money(total)}</small>
                 </div>
 
-                <details className="traveller-cost-more no-print">
-                  <summary aria-label={t("More actions","更多操作")}>•••</summary>
-                  <div className="traveller-cost-more-menu">
-                    <label>
-                      <span>{t("Remarks","备注")}</span>
-                      <input value={r.note} onChange={e=>setTraveler(r.id,{note:e.target.value})} placeholder={t("Add remark","添加备注")}/>
-                    </label>
-                    <button type="button" onClick={()=>duplicateTraveler(r.id)}>{t("Duplicate","复制")}</button>
-                    <button type="button" className="danger-link" onClick={()=>removeTraveler(r.id)}>{t("Delete","删除")}</button>
-                  </div>
-                </details>
+                <CostRowActions t={t} note={r.note||""} onNote={note=>setTraveler(r.id,{note})} onDuplicate={()=>duplicateTraveler(r.id)} onDelete={()=>removeTraveler(r.id)}/>
               </div>
             </div>
           })}
@@ -1382,14 +1378,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                     <strong>{money(total)}</strong>
                     <small>{t("Per-pax allocation is kept in Print / PDF","每人分摊保留于打印 / PDF")}</small>
                   </div>
-                  <details className="traveller-cost-more no-print">
-                    <summary aria-label={t("More actions","更多操作")}>•••</summary>
-                    <div className="traveller-cost-more-menu">
-                      <label><span>{t("Remarks","备注")}</span><input value={r.note} onChange={e=>setLeader(r.id,{note:e.target.value})} placeholder={t("Add remark","添加备注")}/></label>
-                      <button type="button" onClick={()=>duplicateLeader(r.id)}>{t("Duplicate","复制")}</button>
-                      <button type="button" className="danger-link" onClick={()=>removeLeader(r.id)}>{t("Delete","删除")}</button>
-                    </div>
-                  </details>
+                  <CostRowActions t={t} note={r.note||""} onNote={note=>setLeader(r.id,{note})} onDuplicate={()=>duplicateLeader(r.id)} onDelete={()=>removeLeader(r.id)}/>
                 </div>
               </div>
             })}

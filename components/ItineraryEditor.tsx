@@ -1,4 +1,5 @@
 "use client";
+import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -1018,15 +1019,14 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
                 ? <button type="button" className="day-status-btn" onClick={()=>patchDay(day.id,{completed:false})}>{t("Mark as Draft","标记为草稿")}</button>
                 : <button type="button" className="day-complete-btn" onClick={()=>patchDay(day.id,{completed:true,collapsed:true})}>{t("✓ Complete","✓ 完成")}</button>}
               <button type="button" className="day-collapse-btn" onClick={()=>patchDay(day.id,{collapsed:!day.collapsed})}>{day.collapsed?t("Expand","展开"):t("Collapse","收起")}</button>
-              <details className="itinerary-more-menu">
-                <summary aria-label={t("More day actions","更多每日行程操作")} title={t("More actions","更多操作")}>•••</summary>
-                <div className="itinerary-more-menu-popover">
+              <ViewportActionPopover label={t("More day actions","更多每日行程操作")} title={t("More actions","更多操作")} wrapperClass="itinerary-more-menu" panelClass="itinerary-more-menu-popover" scope="itinerary-editor" width={150} disclosure closeOnAction>
+                  {()=><>
                   <button type="button" onClick={()=>moveDay(index,-1)} disabled={index===0}>{t("Move Up","上移")}</button>
                   <button type="button" onClick={()=>moveDay(index,1)} disabled={index===days.length-1}>{t("Move Down","下移")}</button>
                   <button type="button" onClick={()=>duplicateDay(index)}>{t("Duplicate","复制")}</button>
                   <button type="button" className="danger-link" onClick={()=>removeDay(index)} disabled={days.length<=1}>{t("Delete","删除")}</button>
-                </div>
-              </details>
+                </>}
+                </ViewportActionPopover>
             </div>
           </div>
 
@@ -1087,14 +1087,13 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
                     </div>
                     <div className="itinerary-attraction-summary-actions">
                       <button type="button" className="disclosure-action" onClick={()=>toggleAttractionEditor(attraction.id)}>{expanded?t("Done","完成"):t("Edit","编辑")}</button>
-                      <details className="itinerary-more-menu">
-                        <summary aria-label={t("More attraction actions","更多景点操作")} title={t("More actions","更多操作")}>•••</summary>
-                        <div className="itinerary-more-menu-popover">
+                      <ViewportActionPopover label={t("More attraction actions","更多景点操作")} title={t("More actions","更多操作")} wrapperClass="itinerary-more-menu" panelClass="itinerary-more-menu-popover" scope="itinerary-editor" width={150} disclosure closeOnAction>
+                  {()=><>
                           <button type="button" onClick={()=>moveAttraction(day.id,aIndex,-1)} disabled={aIndex===0}>{t("Move Up","上移")}</button>
                           <button type="button" onClick={()=>moveAttraction(day.id,aIndex,1)} disabled={aIndex===day.attractions.length-1}>{t("Move Down","下移")}</button>
                           <button type="button" className="danger-link" onClick={()=>removeAttraction(day.id,attraction.id)}>{t("Delete","删除")}</button>
-                        </div>
-                      </details>
+                        </>}
+                </ViewportActionPopover>
                     </div>
                   </div>
                   {expanded&&<div className="itinerary-attraction-editor">
@@ -1153,15 +1152,14 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
               </div>
               <div className="itinerary-day-actions">
                 <button type="button" className="disclosure-action" onClick={()=>toggleHotelEditor(hotel.id)}>{expanded?t("Done","完成"):t("Edit","编辑")}</button>
-                <details className="itinerary-more-menu">
-                  <summary aria-label={t("More hotel actions","更多酒店操作")} title={t("More actions","更多操作")}>•••</summary>
-                  <div className="itinerary-more-menu-popover">
+                <ViewportActionPopover label={t("More hotel actions","更多酒店操作")} title={t("More actions","更多操作")} wrapperClass="itinerary-more-menu" panelClass="itinerary-more-menu-popover" scope="itinerary-editor" width={150} disclosure closeOnAction>
+                  {()=><>
                     <button type="button" onClick={()=>moveHotel(index,-1)} disabled={index===0}>{t("Move Up","上移")}</button>
                     <button type="button" onClick={()=>moveHotel(index,1)} disabled={index===hotels.length-1}>{t("Move Down","下移")}</button>
                     <button type="button" onClick={()=>duplicateHotel(index)}>{t("Duplicate","复制")}</button>
                     <button type="button" className="danger-link" onClick={()=>void removeHotel(index)}>{t("Delete","删除")}</button>
-                  </div>
-                </details>
+                  </>}
+                </ViewportActionPopover>
               </div>
             </div>
 
