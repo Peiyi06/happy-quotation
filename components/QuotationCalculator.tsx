@@ -187,7 +187,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
   const [supplier, setSupplier] = useState("");
   const [pax, setPax] = useState(1);
   const [mainCurrency, setMainCurrency] = useState<Currency>("RMB");
-  const [mainRate, setMainRate] = useState(0.62);
+  const [mainRate, setMainRate] = useState(0.63);
   const [travelerRows, setTravelerRows] = useState<TravelerCostRow[]>(defaultTravelerRows);
   const [pricingMode,setPricingMode]=useState<"single"|"scenario">("single");
   const [pricingScenarios,setPricingScenarios]=useState<PricingScenario[]>(()=>defaultPricingScenarios.map(s=>({...s})));
@@ -623,7 +623,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     setSupplier("");
     setPax(1);
     setMainCurrency("RMB");
-    setMainRate(0.62);
+    setMainRate(0.63);
 
     setTravelerRows([
       { id: uid(), item: "地接报价", direction:"cost", mode: "每人", unitPrice: "", qty: 1, currency: "RMB", childRatioApplicable: true, note: "" },
