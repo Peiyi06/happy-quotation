@@ -1,4 +1,5 @@
 "use client";
+import NumericInput from "@/components/NumericInput";
 import ViewportActionPopover from "@/components/ViewportActionPopover";
 import HotelLibrarySearch,{type HotelLibraryProfile} from "@/components/HotelLibrarySearch";
 
@@ -938,8 +939,8 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
           <label className="field"><span>{t("Travel End Date","返程日期")}</span><input type="date" value={travelEndDate} onChange={e=>changeTravelDates(travelStartDate,e.target.value)}/></label>
           <div className="itinerary-duration-control">
             <div><span>{t("Duration","行程天数")}</span><strong>{label}</strong></div>
-            <label className="field"><span>{t("Days","天")}</span><input type="number" min="1" value={daysCount} onChange={e=>setDaysCount(Math.max(1,Number(e.target.value)||1))}/></label>
-            <label className="field"><span>{t("Nights","晚")}</span><input type="number" min="0" value={nightsCount} onChange={e=>setNightsCount(Math.max(0,Number(e.target.value)||0))}/></label>
+            <label className="field"><span>{t("Days","天")}</span><NumericInput integer min="1" value={daysCount} onValueChange={raw=>setDaysCount(Math.max(1,Number(raw)||1))}/></label>
+            <label className="field"><span>{t("Nights","晚")}</span><NumericInput integer min="0" value={nightsCount} onValueChange={raw=>setNightsCount(Math.max(0,Number(raw)||0))}/></label>
             <button type="button" className="btn itinerary-sync-btn" onClick={syncDays}>{t(`Sync ${daysCount} Day${daysCount===1?"":"s"}`,`同步为 ${daysCount} 天`)}</button>
           </div>
         </div>
@@ -948,7 +949,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
       <div className="itinerary-basic-group">
         <div className="itinerary-basic-group-head"><strong>{t("Booking","预订资料")}</strong><span>{t("Traveller and ownership details","旅客及负责人资料")}</span></div>
         <div className="itinerary-basic-grid itinerary-basic-booking">
-          <label className="field"><span>{t("Pax","人数")}</span><input type="number" min="1" value={pax} onChange={e=>setPax(e.target.value===""?"":Math.max(1,Number(e.target.value)||1))} placeholder="20"/></label>
+          <label className="field"><span>{t("Pax","人数")}</span><NumericInput integer min="1" value={pax} onValueChange={raw=>setPax(raw===""?"":Math.max(1,Number(raw)||1))} placeholder="20"/></label>
           <label className="field"><span>{t("Tour Type","团型")}</span><input value={tourType} onChange={e=>setTourType(e.target.value)} placeholder={t("Private Tour / Company Trip","私人定制团 / 公司团")}/></label>
           <label className="field"><span>{t("Customer / Company","客户 / 公司")}</span><input value={customerName} onChange={e=>setCustomerName(e.target.value)}/></label>
           <label className="field"><span>OP</span><input value={op} readOnly className="system-fixed-input"/></label>
@@ -1202,7 +1203,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
                 <label className="field"><span>{t("City / Area","城市 / 地区")}</span><input value={hotel.cityArea} onChange={e=>patchHotel(hotel.id,{cityArea:e.target.value})} placeholder="Chongqing / Guanyinqiao"/></label>
                 <label className="field"><span>{t("Star Rating","星级")}</span><input value={hotel.starRating} onChange={e=>patchHotel(hotel.id,{starRating:e.target.value})} placeholder={t("4 Star","4 星级")}/></label>
                 <label className="field"><span>{t("Stay Nights","入住晚数")}</span><input value={hotel.stayNights} onChange={e=>patchHotel(hotel.id,{stayNights:e.target.value})} placeholder="Night 1 / 3 / 4 / 5"/></label>
-                <label className="field"><span>{t("Room Size","房间面积")}</span><div className="unit-input-wrap"><input type="number" min="0" step="0.1" value={hotel.roomSize} onChange={e=>patchHotel(hotel.id,{roomSize:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder="28"/><b>m²</b></div></label>
+                <label className="field"><span>{t("Room Size","房间面积")}</span><div className="unit-input-wrap"><NumericInput min="0" step="0.1" value={hotel.roomSize} onValueChange={raw=>patchHotel(hotel.id,{roomSize:raw===""?"":Math.max(0,Number(raw))})} placeholder="28"/><b>m²</b></div></label>
                 <label className="field"><span>{t("Opening Year","开业年份")}</span><input inputMode="numeric" value={hotel.openingYear} onChange={e=>patchHotel(hotel.id,{openingYear:e.target.value.replace(/\D/g,"").slice(0,4)})} placeholder="2013"/></label>
                 <label className="field"><span>{t("Renovation Year","装修年份")}</span><input inputMode="numeric" value={hotel.renovationYear} onChange={e=>patchHotel(hotel.id,{renovationYear:e.target.value.replace(/\D/g,"").slice(0,4)})} placeholder={t("2024 / optional","2024 / 留空")}/></label>
               </div>

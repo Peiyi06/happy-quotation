@@ -1,4 +1,5 @@
 "use client";
+import NumericInput from "@/components/NumericInput";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -172,7 +173,7 @@ export default function OperationReviewEditor({
           <label className="field"><span>{t("Travel Start Date","出发日期")}</span><input disabled={!canEdit} type="date" value={startDate} onChange={e=>setStartDate(e.target.value)}/></label>
           <label className="field"><span>{t("Travel End Date","返程日期")}</span><input disabled={!canEdit} type="date" value={endDate} onChange={e=>setEndDate(e.target.value)}/></label>
           <label className="field"><span>{t("Days","天")}</span><input disabled type="number" min="1" value={days} readOnly/></label>
-          <label className="field"><span>{t("Pax","人数")}</span><input disabled={!canEdit} type="number" min="1" value={pax} onChange={e=>setPax(e.target.value===""?"":Math.max(1,Number(e.target.value)||1))}/></label>
+          <label className="field"><span>{t("Pax","人数")}</span><NumericInput integer disabled={!canEdit} min="1" value={pax} onValueChange={raw=>setPax(raw===""?"":Math.max(1,Number(raw)||1))}/></label>
           <label className="field"><span>{t("Tour Type","团型")}</span><input disabled={!canEdit} value={tourType} onChange={e=>setTourType(e.target.value)}/></label>
           <label className="field"><span>{t("Budget","预算")}</span><input disabled={!canEdit} value={budget} onChange={e=>setBudget(e.target.value)}/></label>
         </div>

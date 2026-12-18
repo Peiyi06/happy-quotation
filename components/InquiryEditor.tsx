@@ -1,4 +1,5 @@
 "use client";
+import NumericInput from "@/components/NumericInput";
 import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useEffect,useMemo,useRef,useState } from "react";
@@ -247,7 +248,7 @@ export default function InquiryEditor({initialInquiry,currentStaffName,backHref=
         <label className="field"><span>{t("Travel Start Date","出发日期")}</span><input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)}/></label>
         <label className="field"><span>{t("Travel End Date","返程日期")}</span><input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)}/></label>
         <label className="field"><span>{t("Duration","行程天数")}</span><input value={startDate&&endDate?(days+" "+t("Days","天")):"—"} readOnly className="system-fixed-input"/></label>
-        <label className="field"><span>{t("Pax","人数")}</span><input type="number" min="1" value={pax} onChange={e=>setPax(e.target.value===""?"":Math.max(1,Number(e.target.value)||1))}/></label>
+        <label className="field"><span>{t("Pax","人数")}</span><NumericInput integer min="1" value={pax} onValueChange={raw=>setPax(raw===""?"":Math.max(1,Number(raw)||1))}/></label>
         <label className="field"><span>{t("Budget","预算")}</span><input value={budget} onChange={e=>setBudget(e.target.value)} placeholder="RM 3,500/pax"/></label>
         <label className="field"><span>{t("Tour Type","团型")}</span><input value={tourType} onChange={e=>setTourType(e.target.value)} placeholder={t("Private / Company Trip","私人团 / 公司团")}/></label>
         <label className="field"><span>{t("Sales Owner","销售负责人")}</span><input value={initialInquiry?.sales_owner_name||currentStaffName} readOnly className="system-fixed-input"/></label>
@@ -263,9 +264,9 @@ export default function InquiryEditor({initialInquiry,currentStaffName,backHref=
         </div>
       </div>
       <div className="itinerary-meta-grid">
-        <label className="field"><span>{t("Adult","成人")}</span><input type="number" min="0" value={adultCount} onChange={e=>setAdultCount(e.target.value===""?"":Math.max(0,Number(e.target.value)||0))}/></label>
-        <label className="field"><span>{t("Senior","老人")}</span><input type="number" min="0" value={seniorCount} onChange={e=>setSeniorCount(e.target.value===""?"":Math.max(0,Number(e.target.value)||0))}/></label>
-        <label className="field"><span>{t("Child","小孩")}</span><input type="number" min="0" value={childCount} onChange={e=>setChildCount(e.target.value===""?"":Math.max(0,Number(e.target.value)||0))}/></label>
+        <label className="field"><span>{t("Adult","成人")}</span><NumericInput integer min="0" value={adultCount} onValueChange={raw=>setAdultCount(raw===""?"":Math.max(0,Number(raw)||0))}/></label>
+        <label className="field"><span>{t("Senior","老人")}</span><NumericInput integer min="0" value={seniorCount} onValueChange={raw=>setSeniorCount(raw===""?"":Math.max(0,Number(raw)||0))}/></label>
+        <label className="field"><span>{t("Child","小孩")}</span><NumericInput integer min="0" value={childCount} onValueChange={raw=>setChildCount(raw===""?"":Math.max(0,Number(raw)||0))}/></label>
       </div>
       <div className="inquiry-requirement-grid traveller-composition-notes">
         <label className="field"><span>{t("Senior Notes","老人备注")}</span><textarea value={seniorNotes} onChange={e=>setSeniorNotes(e.target.value)} placeholder={t("e.g. Age 65 and 72; one walks more slowly","例如：65岁、72岁，其中1位走路较慢")}/></label>

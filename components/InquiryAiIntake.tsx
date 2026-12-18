@@ -1,4 +1,5 @@
 "use client";
+import NumericInput from "@/components/NumericInput";
 
 import { useRef,useState } from "react";
 import {useWorkspaceLanguage} from "@/components/WorkspaceLanguage";
@@ -149,7 +150,7 @@ export default function InquiryAiIntake({
               <label className="field"><span>{t("Destination","目的地")}</span><input value={result.trip.destination} onChange={e=>updateTrip("destination",e.target.value)}/></label>
               <label className="field"><span>{t("Travel Start Date","出发日期")}</span><input type="date" value={result.trip.travelStartDate} onChange={e=>updateTrip("travelStartDate",e.target.value)}/></label>
               <label className="field"><span>{t("Travel End Date","返程日期")}</span><input type="date" value={result.trip.travelEndDate} onChange={e=>updateTrip("travelEndDate",e.target.value)}/></label>
-              <label className="field"><span>{t("Pax","人数")}</span><input type="number" min="1" value={result.trip.pax??""} onChange={e=>updateTrip("pax",e.target.value===""?null:Number(e.target.value))}/></label>
+              <label className="field"><span>{t("Pax","人数")}</span><NumericInput integer min="1" value={result.trip.pax??""} onValueChange={raw=>updateTrip("pax",raw===""?null:Number(raw))}/></label>
               <label className="field"><span>{t("Budget","预算")}</span><input value={result.trip.budget} onChange={e=>updateTrip("budget",e.target.value)}/></label>
               <label className="field"><span>{t("Tour Type","团型")}</span><input value={result.trip.tourType} onChange={e=>updateTrip("tourType",e.target.value)}/></label>
             </div>
@@ -161,9 +162,9 @@ export default function InquiryAiIntake({
               <button className="btn ai-intake-section-apply" type="button" onClick={()=>onApply({composition:result.composition})}>{t("Apply Composition","套用旅客组成")}</button>
             </div>
             <div className="itinerary-meta-grid">
-              <label className="field"><span>{t("Adult","成人")}</span><input type="number" min="0" value={result.composition.adultCount??""} onChange={e=>updateComposition("adultCount",e.target.value===""?null:Number(e.target.value))}/></label>
-              <label className="field"><span>{t("Senior","老人")}</span><input type="number" min="0" value={result.composition.seniorCount??""} onChange={e=>updateComposition("seniorCount",e.target.value===""?null:Number(e.target.value))}/></label>
-              <label className="field"><span>{t("Child","小孩")}</span><input type="number" min="0" value={result.composition.childCount??""} onChange={e=>updateComposition("childCount",e.target.value===""?null:Number(e.target.value))}/></label>
+              <label className="field"><span>{t("Adult","成人")}</span><NumericInput integer min="0" value={result.composition.adultCount??""} onValueChange={raw=>updateComposition("adultCount",raw===""?null:Number(raw))}/></label>
+              <label className="field"><span>{t("Senior","老人")}</span><NumericInput integer min="0" value={result.composition.seniorCount??""} onValueChange={raw=>updateComposition("seniorCount",raw===""?null:Number(raw))}/></label>
+              <label className="field"><span>{t("Child","小孩")}</span><NumericInput integer min="0" value={result.composition.childCount??""} onValueChange={raw=>updateComposition("childCount",raw===""?null:Number(raw))}/></label>
             </div>
             <div className="inquiry-requirement-grid">
               <label className="field"><span>{t("Senior Notes","老人备注")}</span><textarea value={result.composition.seniorNotes} onChange={e=>updateComposition("seniorNotes",e.target.value)}/></label>
