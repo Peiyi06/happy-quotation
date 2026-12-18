@@ -282,7 +282,9 @@ export async function POST(request:Request){
   if(!id) return NextResponse.json({error:"Itinerary ID is required"},{status:400});
   const {data:existing,error:getError}=await db.rpc("staff_get_itinerary",{p_token:token,p_id:id});
   if(getError||!existing?.id) return NextResponse.json({error:getError?.message||"Itinerary not found"},{status:404});
-  const old=existing.itinerary_data||{};
+  // The cover is maintained separately; never write a stale cover snapshot
+  // while applying AI itinerary changes.
+  const {coverImage:_savedCover,...old}=existing.itinerary_data||{};
   const proposedDays=Array.isArray(proposed?.days)?normalizeDays(proposed.days):old.days||[];
   const count=Math.max(1,Number(proposed?.days_count)||Number(existing.days_count)||proposedDays.length||1);
   const payload={

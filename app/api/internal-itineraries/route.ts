@@ -15,6 +15,19 @@ export async function POST(request:Request){
   if(!token) return NextResponse.json({error:"Unauthorized"},{status:401});
   const body=await request.json();
   const db=internalDb();
+  if(body.action==="save_cover"){
+    if(!body.id||!Object.prototype.hasOwnProperty.call(body,"coverImage")){
+      return NextResponse.json({error:"Itinerary ID and cover settings are required"},{status:400});
+    }
+    const {data,error}=await db.rpc("staff_save_itinerary_cover",{
+      p_token:token,
+      p_cover:body.coverImage,
+      p_id:body.id
+    });
+    if(error||!data?.ok) return NextResponse.json({error:data?.error||error?.message||"Unable to save cover"},{status:400});
+    // A cover change must not rewrite the itinerary or synchronize the Hotel Library.
+    return NextResponse.json(data);
+  }
   const {data,error}=await db.rpc("staff_save_itinerary",{
     p_token:token,
     p_payload:body.payload||{},

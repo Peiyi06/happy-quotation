@@ -848,6 +848,8 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
         customer_name:customerName,
         status,
         itinerary_data:{
+          // Hero Cover belongs to the export workflow and is preserved by the
+          // database on ordinary saves, including when this editor is stale.
           departureCity,travelStartDate,travelEndDate,pax,tourType,suggestedFlights,
           journeyRoute:journeyRoute.map(x=>x.trim()).filter(Boolean),journeyRouteCompleted,journeyRouteCollapsed,
           days,hotels,includedItems,notIncludedItems,
