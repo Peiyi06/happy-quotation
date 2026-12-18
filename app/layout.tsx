@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./quotation-pricing.css";
 import "./quotation-print.css";
+import "./hotel-library.css";
 
 export const metadata: Metadata = {
   title: "Happy Express Quotation Calculator",

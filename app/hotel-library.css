@@ -1,0 +1,21 @@
+/* Hotel Library — scoped to the existing hotel form and Foundation tokens. */
+.itinerary-editor .hotel-library-search{min-width:0;position:relative;align-content:start}
+.itinerary-editor .hotel-library-search>label{color:var(--color-text-secondary);font-size:var(--type-label,12px);font-weight:650}
+.itinerary-editor .hotel-library-results{display:grid;gap:0;border:1px solid var(--color-border-default);border-radius:var(--radius-md);background:var(--color-bg-surface);overflow:hidden}
+.itinerary-editor .hotel-library-results-label,.itinerary-editor .hotel-library-hint{padding:8px 10px;color:var(--color-text-secondary);font-size:11px}
+.itinerary-editor .hotel-library-results-label{border-bottom:1px solid var(--color-border-default);font-weight:650}
+.itinerary-editor .hotel-library-results [role=listbox]{max-height:240px;overflow-y:auto}
+.itinerary-editor .hotel-library-option{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--color-border-default);min-width:0}
+.itinerary-editor .hotel-library-option:last-child{border-bottom:0}
+.itinerary-editor .hotel-library-option:hover,.itinerary-editor .hotel-library-option.active{background:var(--color-bg-soft)}
+.itinerary-editor .hotel-library-option img{width:48px;height:36px;object-fit:cover;flex:none;border-radius:var(--radius-md)}
+.itinerary-editor .hotel-library-option>div{display:grid;gap:3px;min-width:0}
+.itinerary-editor .hotel-library-option strong,.itinerary-editor .hotel-library-option small{overflow-wrap:anywhere}
+.itinerary-editor .hotel-library-option strong{color:var(--color-text-primary);font-size:12px}
+.itinerary-editor .hotel-library-option small{color:var(--color-text-secondary);font-size:10px}
+.itinerary-editor .hotel-library-update{display:flex;gap:9px;align-items:flex-start;color:var(--color-text-primary);font-size:12px}
+.itinerary-editor .hotel-library-update input[type=checkbox]{width:16px;height:16px;margin:2px 0;flex:none}
+.itinerary-editor .hotel-library-update small{display:block;color:var(--color-text-secondary);margin-top:3px}
+.itinerary-editor .hotel-library-image-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+.itinerary-editor .hotel-library-image-heading .btn{min-height:28px;height:28px;padding:0 10px;font-size:11px}
