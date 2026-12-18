@@ -21,5 +21,15 @@ export async function POST(request:Request){
     p_id:body.id||null
   });
   if(error||!data?.ok) return NextResponse.json({error:data?.error||error?.message||"Unable to save itinerary"},{status:400});
-  return NextResponse.json(data);
+  // Hotel Library synchronization is deliberately separate: the itinerary is
+  // already saved, so a library outage must never report the itinerary as lost.
+  let hotelLibrary:any;
+  try{
+    const sync=await db.rpc("staff_sync_hotel_library",{
+      p_token:token,p_itinerary_id:data.id,
+      p_updates:Array.isArray(body.hotelLibraryUpdates)?body.hotelLibraryUpdates:[]
+    });
+    hotelLibrary=sync.error||!sync.data?.ok?{ok:false}:sync.data;
+  }catch{hotelLibrary={ok:false};}
+  return NextResponse.json({...data,hotelLibrary});
 }

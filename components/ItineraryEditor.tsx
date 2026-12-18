@@ -1,5 +1,6 @@
 "use client";
 import ViewportActionPopover from "@/components/ViewportActionPopover";
+import HotelLibrarySearch,{type HotelLibraryProfile} from "@/components/HotelLibrarySearch";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -177,6 +178,8 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
   const [message,setMessage]=useState("");
   const [uploadingAttraction,setUploadingAttraction]=useState<string|null>(null);
   const [uploadingHotel,setUploadingHotel]=useState<string|null>(null);
+  const [matchingHotel,setMatchingHotel]=useState<string|null>(null);
+  const [hotelLibrarySelections,setHotelLibrarySelections]=useState<Record<string,{libraryId:string;version:string;update:boolean}>>({});
   const [expandedAttractions,setExpandedAttractions]=useState<Set<string>>(
     ()=>new Set(initialDays.flatMap(day=>day.attractions.filter(a=>!a.name.trim()).map(a=>a.id)))
   );
@@ -259,14 +262,19 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
   }
 
   async function autoMatchHotel(hotelId:string,name:string){
-    if(!name.trim()) return;
+    if(!name.trim()||matchingHotel) return;
     const current=hotels.find(h=>h.id===hotelId);
     if(!current||current.images.length) return;
-    const match=await lookupTravelMedia("hotel",name,current.cityArea);
-    if(!match) return;
-    setHotels(items=>items.map(h=>h.id===hotelId&&h.images.length===0
-      ?{...h,images:match.images.slice(0,5)}
-      :h));
+    setMatchingHotel(hotelId);
+    try{
+      const match=await lookupTravelMedia("hotel",name,current.cityArea);
+      if(!match){alert(t("No saved photos found.","未找到已保存的照片。"));return;}
+      const matchedName=[match.canonicalName||name,match.cityArea].filter(Boolean).join(" · ");
+      if(!window.confirm(t("Use saved photos for ","使用以下酒店的已保存照片：")+matchedName+"?")) return;
+      setHotels(items=>items.map(h=>h.id===hotelId&&h.name===name&&h.cityArea===current.cityArea&&h.images.length===0
+        ?{...h,images:match.images.slice(0,5)}
+        :h));
+    }finally{setMatchingHotel(null);}
   }
 
   useEffect(()=>{
@@ -292,20 +300,8 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
         }
       }
 
-      const hotelTasks:Promise<void>[]=[];
-      for(const hotel of hotels){
-        if(hotel.name.trim()&&hotel.images.length===0){
-          hotelTasks.push((async()=>{
-            const match=await lookupTravelMedia("hotel",hotel.name,hotel.cityArea);
-            if(!match) return;
-            setHotels(items=>items.map(h=>h.id===hotel.id&&h.images.length===0
-              ?{...h,images:match.images.slice(0,5)}
-              :h));
-          })());
-        }
-      }
-
-      await Promise.all([...attractionTasks,...hotelTasks]);
+      // Saved hotel photos are a snapshot; only staff selection adds library photos.
+      await Promise.all(attractionTasks);
     })();
   },[]);
 
@@ -370,7 +366,19 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
   }
 
   function patchHotel(id:string,patch:Partial<HotelItem>){
+    if("name" in patch||"cityArea" in patch){
+      setHotelLibrarySelections(items=>{
+        if(!items[id]) return items;
+        const next={...items}; delete next[id]; return next;
+      });
+    }
     setHotels(items=>items.map(h=>h.id===id?{...h,...patch}:h));
+  }
+
+  function selectLibraryHotel(id:string,profile:HotelLibraryProfile){
+    const {libraryId,version,name,cityArea,starRating,roomSize,openingYear,renovationYear,nearbyNotes,images}=profile;
+    setHotels(items=>items.map(h=>h.id===id?{...h,name,cityArea,starRating,roomSize,openingYear,renovationYear,nearbyNotes,images:(images||[]).slice(0,5).map(img=>({...img,source:"library"}))}:h));
+    setHotelLibrarySelections(items=>({...items,[id]:{libraryId,version,update:false}}));
   }
 
   function moveHotel(index:number,dir:-1|1){
@@ -405,6 +413,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
       await fetch("/api/internal-itinerary-images",{method:"POST",body:form}).catch(()=>null);
     }
     setHotels(items=>items.filter((_,i)=>i!==index));
+    setHotelLibrarySelections(items=>{const next={...items};delete next[hotel.id];return next;});
     setExpandedHotels(items=>{
       const next=new Set(items);
       next.delete(hotel.id);
@@ -774,7 +783,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
 
   const currentSnapshot=JSON.stringify({
     title,destination,daysCount,nightsCount,customerName,status,
-    departureCity,travelStartDate,travelEndDate,pax,tourType,suggestedFlights,journeyRoute,journeyRouteCompleted,journeyRouteCollapsed,days,hotels,includedItems,notIncludedItems,customerPrices,reminders
+    departureCity,travelStartDate,travelEndDate,pax,tourType,suggestedFlights,journeyRoute,journeyRouteCompleted,journeyRouteCollapsed,days,hotels,includedItems,notIncludedItems,customerPrices,reminders,hotelLibraryUpdates:Object.entries(hotelLibrarySelections).filter(([,s])=>s.update)
   });
 
   useEffect(()=>{
@@ -841,11 +850,19 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
       const res=await fetch("/api/internal-itineraries",{
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id:itineraryId||null,payload})
+        body:JSON.stringify({id:itineraryId||null,payload,hotelLibraryUpdates:hotels.flatMap(h=>{const selection=hotelLibrarySelections[h.id];return selection?.update?[{hotelId:h.id,libraryId:selection.libraryId,version:selection.version}]:[];})})
       });
       const result=await res.json().catch(()=>({}));
       if(!res.ok||!result?.ok){setMessage(result?.error||t("Unable to save itinerary.","无法保存行程。"));return false;}
-      baselineRef.current=currentSnapshot;
+      // The itinerary has been saved, even if the optional shared library could not sync.
+      const library=result.hotelLibrary;
+      const warnings=Array.isArray(library?.warnings)?library.warnings:[];
+      if(hotels.some(h=>h.name.trim())&&(!library?.ok||warnings.length)){
+        const details=warnings.map((w:{hotel:string;code:string})=>w.hotel+": "+(w.code==="conflict"?t("Library record changed. Select it again before updating.","资料库记录已变更，请重新选择后更新。"):t("Some photos were not registered in the Media Library.","部分照片尚未存入媒体资料库。"))).join("\n");
+        alert(t("Itinerary saved. Hotel Library could not be fully synchronized.","行程已保存。酒店资料库未能完整同步。")+(details?"\n"+details:""));
+      }
+      setHotelLibrarySelections({});
+      baselineRef.current=JSON.stringify({...JSON.parse(currentSnapshot),hotelLibraryUpdates:[]});
       setIsDirty(false);
       if(!itineraryId&&result.id){router.replace("/itineraries/"+result.id+"/edit");}
       else router.refresh();
@@ -894,7 +911,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
         {isDirty&&<span className="unsaved-badge">{t("Unsaved changes","尚未保存")}</span>}
         <button className="btn itinerary-editor-back" onClick={()=>isDirty?setPendingHref("/itineraries"):router.push("/itineraries")}>{t("‹ Back","‹ 返回")}</button>
         {itineraryId&&<button className="btn itinerary-editor-export" type="button" onClick={()=>isDirty?setPendingHref("/itineraries/"+itineraryId+"/export"):router.push("/itineraries/"+itineraryId+"/export")}>{t("Export PDF","导出 PDF")}</button>}
-        <button className="btn primary" onClick={()=>void save()} disabled={saving}>{saving?t("Saving...","保存中..."):t("Save Itinerary","保存行程")}</button>
+        <button className="btn primary" onClick={()=>void save()} disabled={saving||Boolean(uploadingHotel)||Boolean(matchingHotel)}>{saving?t("Saving...","保存中..."):t("Save Itinerary","保存行程")}</button>
       </div>
     </div>
 
@@ -1170,7 +1187,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
 
             {expanded&&<div className="itinerary-hotel-editor">
               <div className="itinerary-hotel-grid">
-                <label className="field"><span>{t("Hotel Name","酒店名称")}</span><input value={hotel.name} onChange={e=>patchHotel(hotel.id,{name:e.target.value})} onBlur={e=>void autoMatchHotel(hotel.id,e.target.value)} placeholder={t("Hotel name","酒店名称")}/></label>
+                <HotelLibrarySearch value={hotel.name} onChange={value=>patchHotel(hotel.id,{name:value})} onSelect={profile=>selectLibraryHotel(hotel.id,profile)} t={t} disabled={uploadingHotel===hotel.id||saving}/>
                 <label className="field"><span>{t("City / Area","城市 / 地区")}</span><input value={hotel.cityArea} onChange={e=>patchHotel(hotel.id,{cityArea:e.target.value})} placeholder="Chongqing / Guanyinqiao"/></label>
                 <label className="field"><span>{t("Star Rating","星级")}</span><input value={hotel.starRating} onChange={e=>patchHotel(hotel.id,{starRating:e.target.value})} placeholder={t("4 Star","4 星级")}/></label>
                 <label className="field"><span>{t("Stay Nights","入住晚数")}</span><input value={hotel.stayNights} onChange={e=>patchHotel(hotel.id,{stayNights:e.target.value})} placeholder="Night 1 / 3 / 4 / 5"/></label>
@@ -1184,9 +1201,18 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
                 <textarea value={hotel.nearbyNotes} onChange={e=>patchHotel(hotel.id,{nearbyNotes:e.target.value})} placeholder={t("e.g. 2 km from the city centre, around 15 minutes on foot.","例如：距离市中心约 2km，步行约 15 分钟。")}/>
               </label>
 
+              {hotelLibrarySelections[hotel.id]&&<label className="hotel-library-update">
+                <input type="checkbox" disabled={saving} checked={hotelLibrarySelections[hotel.id].update} onChange={e=>{
+                  const checked=e.target.checked;
+                  setHotelLibrarySelections(items=>items[hotel.id]?{...items,[hotel.id]:{...items[hotel.id],update:checked}}:items);
+                }}/>
+                <span>{t("Update shared Hotel Library when saving","保存时同步更新共享酒店资料库")}<small>{t("Unchecked: changes apply to this itinerary only.","未勾选：修改仅适用于本次行程。")}</small></span>
+              </label>}
               <div className="itinerary-hotel-images">
                 <div className="field itinerary-upload-field">
-                  <span>{t("Hotel Images","酒店图片")}</span>
+                  <div className="hotel-library-image-heading"><span>{t("Hotel Images","酒店图片")}</span>
+                    {!hotel.images.length&&hotel.name.trim()&&<button type="button" className="btn" disabled={Boolean(matchingHotel)||saving} onClick={()=>void autoMatchHotel(hotel.id,hotel.name)}>{matchingHotel===hotel.id?t("Searching…","搜索中…"):t("Find saved photos","查找已保存照片")}</button>}
+                  </div>
                   <label className="itinerary-upload-control">
                     <input
                       type="file"
@@ -1394,7 +1420,7 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
           <p>{t("You have unsaved changes. Save before leaving?","你已经修改了这份行程。离开之前要先保存吗？")}</p>
         </div>
         <div className="unsaved-actions">
-          <button className="btn primary" onClick={saveAndLeave} disabled={saving}>{saving?t("Saving...","保存中..."):t("Save & Continue","保存并继续")}</button>
+          <button className="btn primary" onClick={saveAndLeave} disabled={saving||Boolean(uploadingHotel)||Boolean(matchingHotel)}>{saving?t("Saving...","保存中..."):t("Save & Continue","保存并继续")}</button>
           <button className="btn leave-btn" onClick={leaveWithoutSaving} disabled={saving}>{t("Leave Without Saving","不保存离开")}</button>
           <button className="btn" onClick={()=>setPendingHref(null)} disabled={saving}>{t("Cancel","取消")}</button>
         </div>
