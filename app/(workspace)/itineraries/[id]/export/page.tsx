@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { internalDb, internalToken } from "@/lib/internalSession";
 import ItineraryExportToolbar from "@/components/ItineraryExportToolbar";
 import ItineraryPagedPreview from "@/components/ItineraryPagedPreview";
+import HotelExportSection from "./HotelExportSection";
 import styles from "./ItineraryExport.module.css";
 
 export const dynamic="force-dynamic";
@@ -566,40 +567,7 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
         </div>
       </section>
 
-      {hotels.length>0&&<section className={styles.hotelSection}>
-        <div data-preview-block="hotel-title" data-keep-next="true" data-preview-new-page="true" className={styles.sectionTitle}>
-          <span>H</span>
-          <div><h2>Hotel Introduction</h2><p>酒店介绍</p></div>
-        </div>
-
-        <div className={styles.hotelList}>
-          {hotels.map((hotel:any,index:number)=>{
-            const images=list(hotel?.images).filter((img:any)=>text(img?.url)).slice(0,4);
-            const compactMeta=[
-              text(hotel?.cityArea),
-              text(hotel?.stayNights)?`${hotel.stayNights} Night${String(hotel.stayNights)==="1"?"":"s"}`:"",
-              hotel?.roomSize!==""&&hotel?.roomSize!=null?`${hotel.roomSize} m²`:""
-            ].filter(Boolean).join(" · ");
-
-            return <article data-preview-block="hotel" className={styles.hotelCard} key={hotel?.id||index}>
-              <header>
-                <div>
-                  <small>HOTEL {String(index+1).padStart(2,"0")}</small>
-                  <h3>{hotel?.name||"Hotel"}</h3>
-                  {compactMeta&&<p>{compactMeta}</p>}
-                </div>
-                {text(hotel?.starRating)&&<strong>{hotel.starRating}</strong>}
-              </header>
-
-              {text(hotel?.nearbyNotes)&&<p className={styles.hotelNote}>{hotel.nearbyNotes}</p>}
-
-              {images.length>0&&<div className={styles.hotelImages}>
-                {images.map((img:any,ii:number)=><div className={styles.hotelImage} key={img?.path||img?.url||ii}><img src={img.url} alt={hotel?.name||"Hotel"}/></div>)}
-              </div>}
-            </article>;
-          })}
-        </div>
-      </section>}
+      <HotelExportSection hotels={hotels}/>
 
       {(customerPrices.length>0||included.length>0||excluded.length>0)&&<section data-preview-block="package-final" data-preview-new-page="true" className={styles.packageFinalSection}>
         <div className={styles.sectionTitle}>
