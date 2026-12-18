@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {useWorkspaceLanguage} from "@/components/WorkspaceLanguage";
 
@@ -16,18 +16,19 @@ type CoverImage={
 type Props={
   fileName:string;
   itineraryId:string;
-  basePayload:any;
   initialCover:CoverImage|null;
   autoCoverUrl:string;
   pdfStyle:"basic"|"concept-a"|"concept-b"|"concept-c";
 };
 
-export default function ItineraryExportToolbar({fileName,itineraryId,basePayload,initialCover,autoCoverUrl,pdfStyle}:Props){
+export default function ItineraryExportToolbar({fileName,itineraryId,initialCover,autoCoverUrl,pdfStyle}:Props){
   const router=useRouter();
   const pathname=usePathname();
   const {language}=useWorkspaceLanguage();
   const t=(en:string,zh:string)=>language==="zh"?zh:en;
   const [cover,setCover]=useState<CoverImage|null>(initialCover);
+  const [savedCover,setSavedCover]=useState<CoverImage|null>(initialCover);
+  const dirty=JSON.stringify(cover)!==JSON.stringify(savedCover);
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState("");
 
@@ -47,9 +48,18 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
   const currentOverlay=cover?.overlay||"standard";
   const currentBrightness=Math.min(130,Math.max(70,Number(cover?.brightness)||100));
   const hasManual=Boolean(cover?.url);
-  const statusText=useMemo(()=>message||(
-    hasManual?t("Manual cover","手动封面"):autoCoverUrl?t("Auto cover","自动封面"):t("Brand fallback","品牌背景")
-  ),[message,hasManual,autoCoverUrl,language]);
+  const statusText=message||(dirty?t("Unsaved cover changes","封面尚未保存"):
+    hasManual?t("Cover saved","封面已保存"):autoCoverUrl?t("Auto cover","自动封面"):t("Brand fallback","品牌背景"));
+
+  useEffect(()=>{
+    const guard=(event:BeforeUnloadEvent)=>{
+      if(!dirty&&!saving) return;
+      event.preventDefault();
+      event.returnValue="";
+    };
+    window.addEventListener("beforeunload",guard);
+    return ()=>window.removeEventListener("beforeunload",guard);
+  },[dirty,saving]);
 
   function updatePreview(next:CoverImage|null){
     const source=document.getElementById("itinerary-print-source");
@@ -61,33 +71,43 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
       media.style.backgroundPosition=next?.position||"center";
       media.style.filter="brightness("+String(Math.min(130,Math.max(70,Number(next?.brightness)||100))/100)+")";
     }
-    if(root) root.dataset.overlay=next?.overlay||"standard";
+    if(root){
+      root.dataset.overlay=next?.overlay||"standard";
+      root.dataset.hasCoverImage=next?.url||autoCoverUrl?"true":"false";
+    }
     window.dispatchEvent(new Event("itinerary-preview-refresh"));
   }
 
   async function persistCover(next:CoverImage|null){
-    const payload={
-      ...basePayload,
-      itinerary_data:{
-        ...(basePayload?.itinerary_data||{}),
-        coverImage:next
-      }
-    };
     const res=await fetch("/api/internal-itineraries",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({id:itineraryId,payload})
+      body:JSON.stringify({id:itineraryId,action:"save_cover",coverImage:next})
     });
     const data=await res.json().catch(()=>({}));
     if(!res.ok||!data?.ok) throw new Error(data?.error||t("Unable to save cover.","无法保存封面。"));
   }
 
-  async function deleteStored(path?:string){
-    if(!path) return;
-    const form=new FormData();
-    form.set("action","delete");
-    form.set("path",path);
-    await fetch("/api/internal-itinerary-images",{method:"POST",body:form}).catch(()=>null);
+  function changeCover(next:CoverImage|null){
+    setCover(next);
+    updatePreview(next);
+    setMessage("");
+  }
+
+  async function saveCover(next:CoverImage|null=cover,refresh=true):Promise<boolean>{
+    if(JSON.stringify(next)===JSON.stringify(savedCover)) return true;
+    setSaving(true);setMessage(t("Saving cover...","正在保存封面..."));
+    try{
+      await persistCover(next);
+      setSavedCover(next);
+      setMessage(next?t("Cover saved","封面已保存"):t("Auto cover restored","已恢复自动封面"));
+      if(refresh) router.refresh();
+      return true;
+    }catch(error:any){
+      // Retain the draft so a failed request can be retried without uploading again.
+      setMessage(error?.message||t("Unable to save cover.","无法保存封面。"));
+      return false;
+    }finally{setSaving(false);}
   }
 
   async function uploadCover(file:File|null){
@@ -109,61 +129,37 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
         overlay:cover?.overlay||"standard",
         brightness:Math.min(130,Math.max(70,Number(cover?.brightness)||100))
       };
-      const previous=cover;
-      const previousPath=cover?.path;
-      setCover(next);
-      updatePreview(next);
-      try{
-        await persistCover(next);
-      }catch(error){
-        setCover(previous);
-        updatePreview(previous);
-        throw error;
-      }
-      if(previousPath&&previousPath!==next.path) await deleteStored(previousPath);
-      setMessage(t("Cover saved","封面已保存"));
-      router.refresh();
+      if(!next.path||!next.url) throw new Error(t("Upload did not return a cover image.","上传未返回封面图片。"));
+      changeCover(next);
+      // Uploads still save automatically; visual adjustments can be saved together.
+      await saveCover(next);
+      // A duplicate itinerary may reference this same stored image. Never
+      // delete a previously used image when replacing or removing a cover.
     }catch(error:any){
       setMessage(error?.message||t("Unable to save cover.","无法保存封面。"));
     }finally{setSaving(false);}
   }
 
-  async function patchCover(patch:Partial<CoverImage>){
+  function patchCover(patch:Partial<CoverImage>){
     if(!cover) return;
-    const previous=cover;
-    const next={...cover,...patch};
-    setCover(next);
-    updatePreview(next);
-    setSaving(true);setMessage(t("Saving...","保存中..."));
-    try{
-      await persistCover(next);
-      setMessage(t("Cover saved","封面已保存"));
-      router.refresh();
-    }catch(error:any){
-      setCover(previous);
-      updatePreview(previous);
-      setMessage(error?.message||t("Unable to save cover.","无法保存封面。"));
-    }finally{setSaving(false);}
+    changeCover({...cover,...patch});
   }
 
   async function removeCover(){
     if(!cover) return;
-    const previous=cover;
-    setSaving(true);setMessage(t("Removing cover...","正在移除封面..."));
-    try{
-      await persistCover(null);
-      setCover(null);
-      updatePreview(null);
-      await deleteStored(previous.path);
-      setMessage(t("Auto cover restored","已恢复自动封面"));
-      router.refresh();
-    }catch(error:any){
-      setMessage(error?.message||t("Unable to remove cover.","无法移除封面。"));
-    }finally{setSaving(false);}
+    changeCover(null);
+    await saveCover(null);
   }
 
-  function selectPdfStyle(next:Props["pdfStyle"]){
-    if(next===pdfStyle) return;
+  async function backToEditor(){
+    if(saving) return;
+    if(dirty&&!await saveCover(cover,false)) return;
+    router.back();
+  }
+
+  async function selectPdfStyle(next:Props["pdfStyle"]){
+    if(saving||next===pdfStyle) return;
+    if(dirty&&!await saveCover(cover,false)) return;
     const params=new URLSearchParams(window.location.search);
     if(next==="basic") params.delete("pdfStyle");
     else params.set("pdfStyle",next);
@@ -178,7 +174,9 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
     {id:"concept-c",en:"Concept C",zh:"方案 C",status:"draft"}
   ];
 
-  function printWithFoundationName(){
+  async function printWithFoundationName(){
+    if(saving) return;
+    if(dirty&&!await saveCover(cover,false)) return;
     updatePreview(cover);
     const nextTitle=fileName||"Happy Express Travel - Itinerary";
     document.title=nextTitle;
@@ -196,7 +194,7 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
 
   return <div className="itinerary-export-toolbar-wrap no-print">
     <div className="itinerary-export-toolbar">
-      <button className="btn" type="button" onClick={()=>router.back()}>{t("‹ Back","‹ 返回")}</button>
+      <button className="btn" type="button" disabled={saving} onClick={()=>void backToEditor()}>{t("‹ Back","‹ 返回")}</button>
       <div className="itinerary-export-toolbar-copy">
         <strong>{t("Customer PDF Preview","顾客 PDF 预览")}</strong>
         <span>{t("Review the cover, pagination and images before printing.","打印前可直接调整封面并检查分页与图片。")}</span>
@@ -205,7 +203,7 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
         className="btn primary"
         type="button"
         disabled={saving}
-        onClick={printWithFoundationName}
+        onClick={()=>void printWithFoundationName()}
       >{saving?t("Saving...","保存中..."):t("Print / Save PDF","打印 / 保存 PDF")}</button>
     </div>
 
@@ -221,7 +219,8 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
           role="tab"
           aria-selected={pdfStyle===option.id}
           className={"itinerary-export-style-option "+(pdfStyle===option.id?"active":"")}
-          onClick={()=>selectPdfStyle(option.id)}
+          disabled={saving}
+          onClick={()=>void selectPdfStyle(option.id)}
         >
           <span>{t(option.en,option.zh)}</span>
           <small>{option.status==="locked"?t("Locked","已锁定"):t("Draft","草稿")}</small>
@@ -229,10 +228,10 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
       </div>
     </div>
 
-    <div className="itinerary-export-cover-controls">
+    <div className="itinerary-export-cover-controls" style={{flexWrap:"wrap"}}>
       <div className="itinerary-export-cover-status">
         <strong>{t("Hero Cover","封面图片")}</strong>
-        <span>{statusText}</span>
+        <span role="status" aria-live="polite">{statusText}</span>
       </div>
 
       <label className={"btn itinerary-export-cover-upload "+(saving?"disabled":"")}>
@@ -247,7 +246,7 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
 
       <label className="itinerary-export-cover-select">
         <span>{t("Position","位置")}</span>
-        <select value={currentPosition} disabled={!hasManual||saving} onChange={e=>void patchCover({position:e.target.value as CoverImage["position"]})}>
+        <select value={currentPosition} disabled={!hasManual||saving} onChange={e=>patchCover({position:e.target.value as CoverImage["position"]})}>
           <option value="left">{t("Left","左")}</option>
           <option value="center">{t("Center","中")}</option>
           <option value="right">{t("Right","右")}</option>
@@ -263,26 +262,21 @@ export default function ItineraryExportToolbar({fileName,itineraryId,basePayload
           step="5"
           value={currentBrightness}
           disabled={!hasManual||saving}
-          onChange={e=>{
-            if(!cover) return;
-            const next={...cover,brightness:Number(e.target.value)};
-            setCover(next);
-            updatePreview(next);
-          }}
-          onMouseUp={e=>void patchCover({brightness:Number((e.currentTarget as HTMLInputElement).value)})}
-          onTouchEnd={e=>void patchCover({brightness:Number((e.currentTarget as HTMLInputElement).value)})}
+          onChange={e=>patchCover({brightness:Number(e.target.value)})}
           aria-label={t("Hero cover brightness","封面背景亮度")}
         />
       </label>
       <label className="itinerary-export-cover-select">
         <span>{t("Overlay","遮罩")}</span>
-        <select value={currentOverlay} disabled={!hasManual||saving} onChange={e=>void patchCover({overlay:e.target.value as CoverImage["overlay"]})}>
+        <select value={currentOverlay} disabled={!hasManual||saving} onChange={e=>patchCover({overlay:e.target.value as CoverImage["overlay"]})}>
           <option value="light">{t("Light","浅")}</option>
           <option value="standard">{t("Standard","标准")}</option>
           <option value="strong">{t("Strong","深")}</option>
         </select>
       </label>
 
+      <button className="btn primary" type="button" disabled={saving||!dirty} onClick={()=>void saveCover()}>{t("Save Cover","保存封面")}</button>
+      {dirty&&<button className="btn" type="button" disabled={saving} onClick={()=>changeCover(savedCover)}>{t("Discard Changes","撤销修改")}</button>}
       {hasManual&&<button className="btn itinerary-export-cover-remove" type="button" disabled={saving} onClick={()=>void removeCover()}>{t("Remove","移除")}</button>}
     </div>
   </div>;

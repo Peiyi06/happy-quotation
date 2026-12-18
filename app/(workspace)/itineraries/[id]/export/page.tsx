@@ -337,16 +337,6 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
   const coverPosition=manualCover?.position||"center";
   const coverOverlay=manualCover?.overlay||"standard";
   const coverBrightness=manualCover?.brightness||100;
-  const basePayload={
-    source_inquiry_id:data.source_inquiry_id||qd.sourceInquiryId||"",
-    title:data.title||"",
-    destination:data.destination||"",
-    days_count:data.days_count||days.length||1,
-    nights_count:data.nights_count||0,
-    customer_name:data.customer_name||"",
-    status:data.status||"draft",
-    itinerary_data:qd
-  };
 
   const manualJourneyRoute=list(qd.journeyRoute).map((x:any)=>text(x)).filter(Boolean);
   const journeyRouteSequence=manualJourneyRoute.length?manualJourneyRoute:buildJourneyRouteSequence(flights,days);
@@ -355,7 +345,7 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
     days.flatMap((day:any)=>list(day?.attractions).map((a:any)=>text(a?.name)).filter(Boolean))
   )).slice(0,6);
   const destinationLabel=compactDestination(data.destination);
-  const durationLabel=`${basePayload.days_count}D${basePayload.nights_count}N`;
+  const durationLabel=`${data.days_count||days.length||1}D${data.nights_count||0}N`;
   const customerLabel=safeFilePart(data.customer_name);
   const itineraryLabel=safeFilePart(data.itinerary_no);
   const fileName=[
@@ -370,7 +360,6 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
     <ItineraryExportToolbar
       fileName={fileName}
       itineraryId={id}
-      basePayload={basePayload}
       initialCover={manualCover}
       autoCoverUrl={autoCoverUrl}
       pdfStyle={pdfStyle}
@@ -378,7 +367,7 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
     <ItineraryPagedPreview sourceId="itinerary-print-source"/>
     <main id="itinerary-print-source" data-pdf-foundation={isBasicPdf?"basic-locked":pdfStyle} className={styles.document}>
 
-      <section id="itinerary-cover" data-preview-page="cover" data-overlay={coverOverlay} className={styles.cover+(coverImage?" "+styles.coverHasImage:"")}>
+      <section id="itinerary-cover" data-preview-page="cover" data-overlay={coverOverlay} data-has-cover-image={coverImage?"true":"false"} className={styles.cover}>
         <div id="itinerary-cover-media" className={styles.coverMedia} style={coverImage?{backgroundImage:`url("${coverImage}")`,backgroundPosition:coverPosition,filter:`brightness(${coverBrightness/100})`}:undefined} aria-hidden="true"/>
         <div className={styles.coverOverlay} aria-hidden="true"/>
 
