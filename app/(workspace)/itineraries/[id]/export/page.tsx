@@ -355,7 +355,7 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
     days.flatMap((day:any)=>list(day?.attractions).map((a:any)=>text(a?.name)).filter(Boolean))
   )).slice(0,6);
   const destinationLabel=compactDestination(data.destination);
-  const durationLabel=data.days_count&&data.nights_count?`${data.days_count}D${data.nights_count}N`:"";
+  const durationLabel=`${basePayload.days_count}D${basePayload.nights_count}N`;
   const customerLabel=safeFilePart(data.customer_name);
   const itineraryLabel=safeFilePart(data.itinerary_no);
   const fileName=[
@@ -396,7 +396,7 @@ export default async function ItineraryCustomerExportPage({params,searchParams}:
             <h1>{data.title||data.destination||"Travel Itinerary"}</h1>
             <div className={styles.goldRule}/>
             <p>
-              {[qd.travelStartDate&&qd.travelEndDate?`${qd.travelStartDate} → ${qd.travelEndDate}`:(qd.travelStartDate||""),data.days_count&&data.nights_count?`${data.days_count}D${data.nights_count}N`:"",qd.pax?`${qd.pax} Pax`:"",qd.tourType||""].filter(Boolean).join(" · ")}
+              {[qd.travelStartDate&&qd.travelEndDate?`${qd.travelStartDate} → ${qd.travelEndDate}`:(qd.travelStartDate||""),durationLabel,qd.pax?`${qd.pax} Pax`:"",qd.tourType||""].filter(Boolean).join(" · ")}
             </p>
           </div>
 
