@@ -1,4 +1,5 @@
 "use client";
+import NumericInput from "@/components/NumericInput";
 import ViewportActionPopover from "@/components/ViewportActionPopover";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -493,6 +494,10 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
   const removeLeader = (id:string) => setLeaderRows(rows=>rows.length>1?rows.filter(r=>r.id!==id):rows);
 
   const saveQuotation = async (): Promise<boolean> => {
+    if(mainCurrency!=="RM"&&(!Number.isFinite(Number(mainRate))||Number(mainRate)<=0)){
+      setSaveMessage(t("Enter an exchange rate greater than 0 before saving.","请填写大于 0 的汇率后再保存。"));
+      return false;
+    }
     if(pricingMode==="scenario"&&scenarioResults.some(r=>r.invalidPaxMix)){
       setSaveMessage(t("Cannot save: child count exceeds total pax in one or more scenarios.","无法保存：一个或多个场景的儿童人数超过总人数。"));
       return false;
@@ -992,7 +997,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               <Field label={t("Destination","目的地")}><input value={destination} onChange={e=>setDestination(e.target.value)} placeholder="China / Japan / Thailand" /></Field>
               <Field label={t("Travel Start Date","出发日期")}><input type="date" value={departureDate} onChange={e=>setDepartureDate(e.target.value)} /></Field>
               <Field label={t("Travel End Date","返程日期")}><input type="date" value={returnDate} onChange={e=>setReturnDate(e.target.value)} /></Field>
-              <Field label={t("Pax","人数")}><input type="number" min="1" value={pax} onChange={e=>setPax(Number(e.target.value)||1)} /></Field>
+              <Field label={t("Pax","人数")}><NumericInput integer min="1" value={pax} onValueChange={raw=>setPax(Number(raw)||1)} /></Field>
               <Field label={t("Tour Type","团型")}><input value={tourType} onChange={e=>setTourType(e.target.value)} placeholder={t("Private / Corporate / Series","私人团 / 企业团 / 系列产品")} /></Field>
             </div>}
       </div>
@@ -1008,7 +1013,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
             footer={
               <div className="flight-total-price-row">
                 <Field label={t("Flight Total Price","航班总报价")}>
-                  <input type="number" min="0" value={flightTotalPrice} onChange={e=>setFlightTotalPrice(e.target.value===""?"":Number(e.target.value))} placeholder="0.00" />
+                  <NumericInput min="0" value={flightTotalPrice} onValueChange={raw=>setFlightTotalPrice(raw===""?"":Number(raw))} placeholder="0.00" />
                 </Field>
                 <Field label={terms.currency}>
                   <select value={flightPriceCurrency} onChange={e=>setFlightPriceCurrency(e.target.value as Currency)}>{currencies.map(cur=><option key={cur} value={cur}>{currencyLabel(cur)}</option>)}</select>
@@ -1035,17 +1040,17 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
       <div className="form-grid six quotation-commercial-core">
         <Field label={t("Supplier","供应商")}><input value={supplier} onChange={e=>setSupplier(e.target.value)} /></Field>
         <Field label={t("Main Currency","主要币种")}><select value={mainCurrency} onChange={e=>setMainCurrency(e.target.value as Currency)}>{currencies.map(c=><option key={c} value={c}>{c==="其他"?t("Other","其他"):c}</option>)}</select></Field>
-        <Field label={t("Exchange Rate → RM","汇率 → RM")}><input type="number" step="0.0001" value={mainRate} onChange={e=>setMainRate(Number(e.target.value)||0)} /></Field>
+        <Field label={t("Exchange Rate → RM","汇率 → RM")}><NumericInput strictlyPositive step="0.0001" value={mainRate} onValueChange={raw=>setMainRate(Number(raw)||0)} /></Field>
         <Field label={t("Profit Method","利润方式")}><select value={profitMode} onChange={e=>setProfitMode(e.target.value as ProfitMode)}>{profitModes.map(x=><option key={x} value={x}>{profitModeLabel(x)}</option>)}</select></Field>
-        <Field label={t("Profit Rate","利润率")}><input type="number" step="0.01" value={profitRate} onChange={e=>setProfitRate(Number(e.target.value)||0)} /></Field>
+        <Field label={t("Profit Rate","利润率")}><NumericInput step="0.01" value={profitRate} onValueChange={raw=>setProfitRate(Number(raw)||0)} /></Field>
       </div>
       <details className="quotation-advanced-profit">
         <summary>{t("Advanced Profit Settings","高级利润设置")}</summary>
         <div className="form-grid four">
-          <Field label={t("Minimum Profit / Pax","最低毛利 / 人")}><input type="number" value={minProfit} onChange={e=>setMinProfit(e.target.value===""?"":Number(e.target.value))} placeholder={t("Optional","可留空")} /></Field>
-          <Field label={t("Maximum Profit / Pax","最高毛利 / 人")}><input type="number" value={maxProfit} onChange={e=>setMaxProfit(e.target.value===""?"":Number(e.target.value))} placeholder={t("Optional","可留空")} /></Field>
-          <Field label={t("Fixed Profit / Pax","固定利润 / 人")}><input type="number" value={fixedProfit} onChange={e=>setFixedProfit(e.target.value===""?"":Number(e.target.value))} placeholder={t("Fixed amount mode","固定金额模式")} /></Field>
-          <Field label={t("Quote Rounding","报价取整")}><input type="number" min="1" value={roundUnit} onChange={e=>setRoundUnit(Number(e.target.value)||1)} /></Field>
+          <Field label={t("Minimum Profit / Pax","最低毛利 / 人")}><NumericInput value={minProfit} onValueChange={raw=>setMinProfit(raw===""?"":Number(raw))} placeholder={t("Optional","可留空")} /></Field>
+          <Field label={t("Maximum Profit / Pax","最高毛利 / 人")}><NumericInput value={maxProfit} onValueChange={raw=>setMaxProfit(raw===""?"":Number(raw))} placeholder={t("Optional","可留空")} /></Field>
+          <Field label={t("Fixed Profit / Pax","固定利润 / 人")}><NumericInput value={fixedProfit} onValueChange={raw=>setFixedProfit(raw===""?"":Number(raw))} placeholder={t("Fixed amount mode","固定金额模式")} /></Field>
+          <Field label={t("Quote Rounding","报价取整")}><NumericInput min="1" value={roundUnit} onValueChange={raw=>setRoundUnit(Number(raw)||1)} /></Field>
         </div>
       </details>
     </Section>
@@ -1104,11 +1109,11 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                 </div>
 
                 <div className="traveller-cost-cell">
-                  <input aria-label={terms.unitPrice} type="number" min="0" value={r.unitPrice} onChange={e=>setTraveler(r.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+                  <NumericInput aria-label={terms.unitPrice} min="0" value={r.unitPrice} onValueChange={raw=>setTraveler(r.id,{unitPrice:raw===""?"":Math.max(0,Number(raw))})}/>
                 </div>
 
                 <div className="traveller-cost-cell">
-                  <input aria-label={t("Qty / Days","数量 / 天数")} type="number" value={r.qty} onChange={e=>setTraveler(r.id,{qty:e.target.value===""?"":Number(e.target.value)})}/>
+                  <NumericInput aria-label={t("Qty / Days","数量 / 天数")} value={r.qty} onValueChange={raw=>setTraveler(r.id,{qty:raw===""?"":Number(raw)})}/>
                 </div>
 
                 <div className="traveller-cost-cell traveller-cost-currency">
@@ -1175,20 +1180,20 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               const value=row.values[s.id]||{unitPrice:"",qty:1};
               return <div className="scenario-cost-cell" key={s.id}>
                 {value.enabled===false?<button type="button" className="scenario-applicability scenario-na no-print" onClick={()=>setScenarioCell(row.id,s.id,{enabled:true})}>{t("Not applicable · Enable","不适用 · 启用")}</button>:<>
-                <input
+                <NumericInput
                   className="scenario-unit-price-input"
                   aria-label={t(`${row.item||"Cost"} unit price for ${s.pax} pax`,`${row.item||"成本"} ${s.pax}人单价`)}
-                  type="number" min="0" value={value.unitPrice}
-                  onChange={e=>setScenarioCell(row.id,s.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})}
+                  min="0" value={value.unitPrice}
+                  onValueChange={raw=>setScenarioCell(row.id,s.id,{unitPrice:raw===""?"":Math.max(0,Number(raw))})}
                   placeholder="0.00"
                 />
                 <div className="scenario-qty-control">
                   <span>{t("Qty","数量")}</span>
-                  <input
+                  <NumericInput
                     className="scenario-qty-input"
                     aria-label={t(`${row.item||"Cost"} quantity for ${s.pax} pax`,`${row.item||"成本"} ${s.pax}人数量`)}
-                    type="number" min="0" value={value.qty}
-                    onChange={e=>setScenarioCell(row.id,s.id,{qty:e.target.value===""?"":Math.max(0,Number(e.target.value))})}
+                    min="0" value={value.qty}
+                    onValueChange={raw=>setScenarioCell(row.id,s.id,{qty:raw===""?"":Math.max(0,Number(raw))})}
                     placeholder="1"
                   />
                 </div>
@@ -1210,8 +1215,8 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
             <div style={{display:"grid",gap:8}}>
               {leaderRows.map(row=><div key={row.id} style={{display:"grid",gridTemplateColumns:"minmax(125px,2fr) minmax(105px,1fr) 70px 90px auto",gap:8,alignItems:"center"}}>
                 <input aria-label={t("Leader cost item","领队成本项目")} value={costItemDisplay(row.item)} onChange={e=>setLeader(row.id,{item:e.target.value})}/>
-                <input type="number" min="0" aria-label={terms.unitPrice} value={row.unitPrice} onChange={e=>setLeader(row.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder={t("Unit Price","单价")}/>
-                <input type="number" min="0" aria-label={t("Qty","数量")} value={row.qty} onChange={e=>setLeader(row.id,{qty:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+                <NumericInput min="0" aria-label={terms.unitPrice} value={row.unitPrice} onValueChange={raw=>setLeader(row.id,{unitPrice:raw===""?"":Math.max(0,Number(raw))})} placeholder={t("Unit Price","单价")}/>
+                <NumericInput min="0" aria-label={t("Qty","数量")} value={row.qty} onValueChange={raw=>setLeader(row.id,{qty:raw===""?"":Math.max(0,Number(raw))})}/>
                 <select aria-label={terms.currency} value={row.currency} onChange={e=>setLeader(row.id,{currency:e.target.value as Currency})}>{currencies.map(c=><option key={c} value={c}>{c}</option>)}</select>
                 <button type="button" className="btn" onClick={()=>removeLeader(row.id)} disabled={leaderRows.length<=1}>{t("Remove","删除")}</button>
               </div>)}
@@ -1224,8 +1229,8 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               {pricingScenarios.map(s=><div key={s.id} style={{border:"1px solid #e1e5ec",borderRadius:10,padding:12,display:"grid",gap:8}}>
                 <strong>{s.pax} Pax{s.name?` · ${s.name}`:""}</strong>
                 <label style={{display:"flex",gap:7,alignItems:"center"}}><input type="checkbox" checked={!!s.leaderEnabled} onChange={e=>updateScenarioSettings(s.id,{leaderEnabled:e.target.checked})}/>{t("Include Tour Leader","包含领队")}</label>
-                <Field label={t("Leader Qty","领队人数")}><input type="number" min="1" step="1" disabled={!s.leaderEnabled} value={s.leaderCount??1} onChange={e=>updateScenarioSettings(s.id,{leaderCount:Math.max(1,Math.floor(Number(e.target.value)||1))})}/></Field>
-                <Field label={t("Custom Total (RM, optional)","自定义领队总成本（RM，可留空）")}><input type="number" min="0" disabled={!s.leaderEnabled} value={s.leaderCostOverride??""} onChange={e=>updateScenarioSettings(s.id,{leaderCostOverride:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder={t("Use shared rows","使用共用成本")}/></Field>
+                <Field label={t("Leader Qty","领队人数")}><NumericInput integer min="1" step="1" disabled={!s.leaderEnabled} value={s.leaderCount??1} onValueChange={raw=>updateScenarioSettings(s.id,{leaderCount:Math.max(1,Math.floor(Number(raw)||1))})}/></Field>
+                <Field label={t("Custom Total (RM, optional)","自定义领队总成本（RM，可留空）")}><NumericInput min="0" disabled={!s.leaderEnabled} value={s.leaderCostOverride??""} onValueChange={raw=>updateScenarioSettings(s.id,{leaderCostOverride:raw===""?"":Math.max(0,Number(raw))})} placeholder={t("Use shared rows","使用共用成本")}/></Field>
                 <small>{t("Allocated / Pax","每人分摊")}: {money(scenarioResults.find(r=>r.id===s.id)?.leaderAllocationPerPax||0)}</small>
               </div>)}
             </div>
@@ -1246,12 +1251,12 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                 const result=scenarioResults.find(r=>r.id===s.id);
                 return <div key={s.id} style={{border:"1px solid #e1e5ec",borderRadius:10,padding:12,display:"grid",gap:8}}>
                   <strong>{s.pax} Pax{s.name?` · ${s.name}`:""}</strong>
-                  <Field label={t("Child With Bed Pax","儿童占床人数")}><input type="number" min="0" max={s.pax} step="1" value={s.childBedPax??0} onChange={e=>updateScenarioSettings(s.id,{childBedPax:Math.max(0,Math.floor(Number(e.target.value)||0))})}/></Field>
-                  <Field label={t("Child Without Bed Pax","儿童不占床人数")}><input type="number" min="0" max={s.pax} step="1" value={s.childNoBedPax??0} onChange={e=>updateScenarioSettings(s.id,{childNoBedPax:Math.max(0,Math.floor(Number(e.target.value)||0))})}/></Field>
+                  <Field label={t("Child With Bed Pax","儿童占床人数")}><NumericInput integer min="0" max={s.pax} step="1" value={s.childBedPax??0} onValueChange={raw=>updateScenarioSettings(s.id,{childBedPax:Math.max(0,Math.floor(Number(raw)||0))})}/></Field>
+                  <Field label={t("Child Without Bed Pax","儿童不占床人数")}><NumericInput integer min="0" max={s.pax} step="1" value={s.childNoBedPax??0} onValueChange={raw=>updateScenarioSettings(s.id,{childNoBedPax:Math.max(0,Math.floor(Number(raw)||0))})}/></Field>
                   <small>{t("Adults","成人")}: {result?.adultPax??s.pax} · {t("Children","儿童")}: {(result?.childBedPax||0)+(result?.childNoBedPax||0)}</small>
                   {result?.invalidPaxMix&&<small role="alert" style={{color:"#b42318"}}>{t("Children exceed total pax. Please correct this scenario.","儿童人数超过总人数，请修正。")}</small>}
-                  <Field label={t("With Bed Ratio Override (%)","占床比例单独设置（%）")}><input type="number" min="0" value={s.childBedRatioOverride??""} onChange={e=>updateScenarioSettings(s.id,{childBedRatioOverride:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder={String(childBedSetup.groundRatio)}/></Field>
-                  <Field label={t("No Bed Ratio Override (%)","不占床比例单独设置（%）")}><input type="number" min="0" value={s.childNoBedRatioOverride??""} onChange={e=>updateScenarioSettings(s.id,{childNoBedRatioOverride:e.target.value===""?"":Math.max(0,Number(e.target.value))})} placeholder={String(childNoBedSetup.groundRatio)}/></Field>
+                  <Field label={t("With Bed Ratio Override (%)","占床比例单独设置（%）")}><NumericInput min="0" value={s.childBedRatioOverride??""} onValueChange={raw=>updateScenarioSettings(s.id,{childBedRatioOverride:raw===""?"":Math.max(0,Number(raw))})} placeholder={String(childBedSetup.groundRatio)}/></Field>
+                  <Field label={t("No Bed Ratio Override (%)","不占床比例单独设置（%）")}><NumericInput min="0" value={s.childNoBedRatioOverride??""} onValueChange={raw=>updateScenarioSettings(s.id,{childNoBedRatioOverride:raw===""?"":Math.max(0,Number(raw))})} placeholder={String(childNoBedSetup.groundRatio)}/></Field>
                 </div>;
               })}
             </div>
@@ -1294,8 +1299,8 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
           <div className="scenario-result-price-block">
             <label className="scenario-result-manual">
               <span>{t("Manual Final Price","手动最终报价")}</span>
-              <div className="scenario-result-input"><b>RM</b><input type="number" min="0" value={pricingScenarios.find(s=>s.id===result.id)?.manualFinalPrice??""}
-                onChange={e=>setScenarioManual(result.id,e.target.value===""?"":Math.max(0,Number(e.target.value)))}
+              <div className="scenario-result-input"><b>RM</b><NumericInput min="0" value={pricingScenarios.find(s=>s.id===result.id)?.manualFinalPrice??""}
+                onValueChange={raw=>setScenarioManual(result.id,raw===""?"":Math.max(0,Number(raw)))}
                 placeholder={result.roundedPrice.toFixed(2)} /></div>
             </label>
             <div className="scenario-result-final">
@@ -1315,7 +1320,7 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
     <section className="section single-room-section">
       <div className="section-head"><h2>{t("Single Room","单人房")}</h2></div>
       <div className="single-room-grid">
-        <Field label={t("Manual Amount","手动填写数额")}><input type="number" min="0" value={singleRoomAmount} onChange={e=>setSingleRoomAmount(e.target.value===""?"":Number(e.target.value))} placeholder="0.00" /></Field>
+        <Field label={t("Manual Amount","手动填写数额")}><NumericInput min="0" value={singleRoomAmount} onValueChange={raw=>setSingleRoomAmount(raw===""?"":Number(raw))} placeholder="0.00" /></Field>
         <Field label={terms.currency}><select value={singleRoomCurrency} onChange={e=>setSingleRoomCurrency(e.target.value as Currency)}>{currencies.map(cur=><option key={cur} value={cur}>{currencyLabel(cur)}</option>)}</select></Field>
       </div>
     </section>
@@ -1365,10 +1370,10 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
                     <select aria-label={terms.calculation} value={normalizedMode} onChange={e=>setLeader(r.id,{mode:e.target.value as CalcMode})}>{calcModes.map(mode=><option key={mode} value={mode}>{calcModeLabel(mode)}</option>)}</select>
                   </div>
                   <div className="traveller-cost-cell">
-                    <input aria-label={terms.unitPrice} type="number" min="0" value={r.unitPrice} onChange={e=>setLeader(r.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+                    <NumericInput aria-label={terms.unitPrice} min="0" value={r.unitPrice} onValueChange={raw=>setLeader(r.id,{unitPrice:raw===""?"":Math.max(0,Number(raw))})}/>
                   </div>
                   <div className="traveller-cost-cell">
-                    <input aria-label={t("Qty / Days","数量 / 天数")} type="number" min="0" value={r.qty} onChange={e=>setLeader(r.id,{qty:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+                    <NumericInput aria-label={t("Qty / Days","数量 / 天数")} min="0" value={r.qty} onValueChange={raw=>setLeader(r.id,{qty:raw===""?"":Math.max(0,Number(raw))})}/>
                   </div>
                   <div className="traveller-cost-cell traveller-cost-currency">
                     <select aria-label={terms.currency} value={r.currency} onChange={e=>setLeader(r.id,{currency:e.target.value as Currency})}>{currencies.map(cur=><option key={cur} value={cur}>{currencyLabel(cur)}</option>)}</select>
@@ -1478,11 +1483,10 @@ export default function QuotationCalculator({workspaceMode=false,quotationId,ini
               <span>{t("Final Customer Price / Pax","最终对客售价 / 人")}</span>
               <div>
                 <b>RM</b>
-                <input
-                  type="number"
+                <NumericInput
                   min="0"
                   value={manualQuote}
-                  onChange={e=>setManualQuote(e.target.value===""?"":Math.max(0,Number(e.target.value)))}
+                  onValueChange={raw=>setManualQuote(raw===""?"":Math.max(0,Number(raw)))}
                   placeholder={selected.rounded.toFixed(2)}
                 />
               </div>
@@ -1661,10 +1665,10 @@ function ChildCostCard({title,t,setup,setSetup,pax,mainCurrency,mainRate,display
           <div className="child-ratio-mode">{t("Child Ratio","儿童比例")}</div>
         </div>
         <div className="child-cost-cell">
-          <input aria-label={t("Ground Package Base","Ground Package 基础成本")} type="number" min="0" value={normalizedSetup.groundBase} onChange={e=>setSetup({...normalizedSetup,groundBase:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+          <NumericInput aria-label={t("Ground Package Base","Ground Package 基础成本")} min="0" value={normalizedSetup.groundBase} onValueChange={raw=>setSetup({...normalizedSetup,groundBase:raw===""?"":Math.max(0,Number(raw))})}/>
         </div>
         <div className="child-cost-cell">
-          <div className="child-ratio-input"><input aria-label={t("Child Ratio","儿童比例")} type="number" min="0" max="100" value={normalizedSetup.groundRatio} onChange={e=>setSetup({...normalizedSetup,groundRatio:Math.max(0,Math.min(100,Number(e.target.value)||0))})}/><span>%</span></div>
+          <div className="child-ratio-input"><NumericInput aria-label={t("Child Ratio","儿童比例")} min="0" max="100" value={normalizedSetup.groundRatio} onValueChange={raw=>setSetup({...normalizedSetup,groundRatio:Math.max(0,Math.min(100,Number(raw)||0))})}/><span>%</span></div>
         </div>
         <div className="child-cost-cell child-cost-currency">
           <select aria-label={terms.currency} value={normalizedSetup.groundCurrency} onChange={e=>setSetup({...normalizedSetup,groundCurrency:e.target.value as Currency})}>{currencies.map(cur=><option key={cur} value={cur}>{cur==="其他"?t("Other","其他"):cur}</option>)}</select>
@@ -1694,10 +1698,10 @@ function ChildCostCard({title,t,setup,setSetup,pax,mainCurrency,mainRate,display
             <select aria-label={terms.calculation} value={row.mode||"每人"} onChange={e=>updateRow(row.id,{mode:e.target.value as CalcMode})}>{calcModes.map(mode=><option key={mode} value={mode}>{calcModeLabel(mode)}</option>)}</select>
           </div>
           <div className="child-cost-cell">
-            <input aria-label={terms.unitPrice} type="number" min="0" value={row.unitPrice} onChange={e=>updateRow(row.id,{unitPrice:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+            <NumericInput aria-label={terms.unitPrice} min="0" value={row.unitPrice} onValueChange={raw=>updateRow(row.id,{unitPrice:raw===""?"":Math.max(0,Number(raw))})}/>
           </div>
           <div className="child-cost-cell">
-            <input aria-label={t("Qty / Days","数量 / 天数")} type="number" min="0" value={row.qty} onChange={e=>updateRow(row.id,{qty:e.target.value===""?"":Math.max(0,Number(e.target.value))})}/>
+            <NumericInput aria-label={t("Qty / Days","数量 / 天数")} min="0" value={row.qty} onValueChange={raw=>updateRow(row.id,{qty:raw===""?"":Math.max(0,Number(raw))})}/>
           </div>
           <div className="child-cost-cell child-cost-currency">
             <select aria-label={terms.currency} value={row.currency} onChange={e=>updateRow(row.id,{currency:e.target.value as Currency})}>{currencies.map(cur=><option key={cur} value={cur}>{cur==="其他"?t("Other","其他"):cur}</option>)}</select>
