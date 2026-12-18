@@ -111,6 +111,15 @@ const normalizeDay=(raw:any):DayItem=>({
   collapsed:raw?.collapsed===undefined?Boolean(raw?.completed):Boolean(raw?.collapsed)
 });
 
+function calendarTripDays(startDate:string,endDate:string):number|null{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return null;
+  const [sy,sm,sd]=startDate.split("-").map(Number);
+  const [ey,em,ed]=endDate.split("-").map(Number);
+  const start=Date.UTC(sy,sm-1,sd);
+  const end=Date.UTC(ey,em-1,ed);
+  return end<start?null:Math.floor((end-start)/86400000)+1;
+}
+
 export default function ItineraryEditor({itineraryId,initialItinerary,currentStaffId,currentStaffName,sourceInquiryId="",sourceInquiryNo="",sourceInquirySnapshot}:Props){
   const router=useRouter();
   const {language}=useWorkspaceLanguage();
@@ -123,11 +132,14 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
   const initialDays:Array<DayItem>=Array.isArray(data.days)&&data.days.length
     ? data.days.map(normalizeDay)
     : [emptyDay()];
+  // A new inquiry draft may derive its initial duration from the dates.
+  // An existing itinerary must keep its saved manual duration instead.
+  const newDraftTripDays=itineraryId?null:calendarTripDays(data.travelStartDate||"",data.travelEndDate||"");
 
   const [title,setTitle]=useState(initialItinerary?.title||"New Itinerary");
   const [destination,setDestination]=useState(initialItinerary?.destination||"");
-  const [daysCount,setDaysCount]=useState(Number(initialItinerary?.days_count)||initialDays.length||1);
-  const [nightsCount,setNightsCount]=useState(Number(initialItinerary?.nights_count)||0);
+  const [daysCount,setDaysCount]=useState(newDraftTripDays??(Number(initialItinerary?.days_count)||initialDays.length||1));
+  const [nightsCount,setNightsCount]=useState(newDraftTripDays===null?(Number(initialItinerary?.nights_count)||0):Math.max(0,newDraftTripDays-1));
   const [customerName,setCustomerName]=useState(initialItinerary?.customer_name||"");
   const [status,setStatus]=useState(initialItinerary?.status||"draft");
   const [departureCity,setDepartureCity]=useState(data.departureCity||"");
@@ -305,17 +317,16 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
     })();
   },[]);
 
-  useEffect(()=>{
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(travelStartDate)||!/^\d{4}-\d{2}-\d{2}$/.test(travelEndDate)) return;
-    const [sy,sm,sd]=travelStartDate.split("-").map(Number);
-    const [ey,em,ed]=travelEndDate.split("-").map(Number);
-    const start=Date.UTC(sy,sm-1,sd);
-    const end=Date.UTC(ey,em-1,ed);
-    if(end<start) return;
-    const tripDays=Math.floor((end-start)/86400000)+1;
+  function changeTravelDates(startDate:string,endDate:string){
+    if(startDate===travelStartDate&&endDate===travelEndDate) return;
+    setTravelStartDate(startDate);
+    setTravelEndDate(endDate);
+    // Recalculate only for an actual date edit, never on a page mount or return.
+    const tripDays=calendarTripDays(startDate,endDate);
+    if(tripDays===null) return;
     setDaysCount(tripDays);
     setNightsCount(Math.max(0,tripDays-1));
-  },[travelStartDate,travelEndDate]);
+  }
 
   function addFlight(){
     setSuggestedFlights(items=>[...items,emptyFlight()]);
@@ -923,8 +934,8 @@ export default function ItineraryEditor({itineraryId,initialItinerary,currentSta
         <div className="itinerary-basic-grid itinerary-basic-trip">
           <label className="field"><span>{t("Departure City","出发城市")}</span><input value={departureCity} onChange={e=>setDepartureCity(e.target.value)} placeholder="Kuala Lumpur"/></label>
           <label className="field"><span>{t("Destination","目的地")}</span><input value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Chongqing / Japan / Thailand"/></label>
-          <label className="field"><span>{t("Travel Start Date","出发日期")}</span><input type="date" value={travelStartDate} onChange={e=>setTravelStartDate(e.target.value)}/></label>
-          <label className="field"><span>{t("Travel End Date","返程日期")}</span><input type="date" value={travelEndDate} onChange={e=>setTravelEndDate(e.target.value)}/></label>
+          <label className="field"><span>{t("Travel Start Date","出发日期")}</span><input type="date" value={travelStartDate} onChange={e=>changeTravelDates(e.target.value,travelEndDate)}/></label>
+          <label className="field"><span>{t("Travel End Date","返程日期")}</span><input type="date" value={travelEndDate} onChange={e=>changeTravelDates(travelStartDate,e.target.value)}/></label>
           <div className="itinerary-duration-control">
             <div><span>{t("Duration","行程天数")}</span><strong>{label}</strong></div>
             <label className="field"><span>{t("Days","天")}</span><input type="number" min="1" value={daysCount} onChange={e=>setDaysCount(Math.max(1,Number(e.target.value)||1))}/></label>
